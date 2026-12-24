@@ -53,9 +53,9 @@ void saveVolumePref(uint32_t percent) {
 void setPlayState(const PlayState st) {
   lockState();
   snap.state = st;
-  audioPaused.store(st != PlayState::Playing, std::memory_order_release);
+  shared::audioPaused.store(st != PlayState::Playing, std::memory_order_release);
   unlockState();
-  if (st != PlayState::Playing) ringClear();
+  if (st != PlayState::Playing) shared::ringClear();
 }
 
 void resetPositionHint() {}
@@ -90,7 +90,7 @@ int pcmReadCb(uint8_t* dst, size_t length) {
   if (length == 0) return 0;
   if (!dst) return -1;
 
-  bool fillSilence = audioPaused.load(std::memory_order_acquire) || !s_ring;
+  bool fillSilence = shared::audioPaused.load(std::memory_order_acquire) || !s_ring;
   if (!fillSilence && s_ringMutex && xSemaphoreTake(s_ringMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
     size_t n = s_ringCount < length ? s_ringCount : length;
     n -= n % 2;
@@ -114,7 +114,7 @@ bool startPcmOutput() {
   if (s_pcmRunning) return true;
   ensureRing();
   if (!s_ring) return false;
-  ringClear();
+  shared::ringClear();
   s_pcmStop.store(false, std::memory_order_release);
 #if CROSSPOINT_CAP_SOUND_FEEDBACK
   HalAudioOutput::setMusicActive(true);
@@ -148,7 +148,7 @@ void stopPcmOutput() {
   HalAudioOutput::shutdown();
   HalAudioOutput::setMusicActive(false);
 #endif
-  ringClear();
+  shared::ringClear();
   LOG_INF("MIPLAY", "PCM output stopped");
 }
 
@@ -211,8 +211,8 @@ bool start() {
   snprintf(shared::snap.ssid, sizeof(shared::snap.ssid), "%.32s", ssid.c_str());
   shared::unlockState();
 
-  audioPaused.store(false, std::memory_order_release);
-  mediaActive.store(false, std::memory_order_release);
+  shared::audioPaused.store(false, std::memory_order_release);
+  shared::mediaActive.store(false, std::memory_order_release);
   s_pcmRunning = false;
   s_pcmStop.store(true, std::memory_order_release);
   s_pcmNextRetryMs = 0;
@@ -233,8 +233,8 @@ void stop() {
   shared::running.store(false, std::memory_order_release);
   net::stop();
   stopPcmOutput();
-  mediaActive.store(false, std::memory_order_release);
-  audioPaused.store(false, std::memory_order_release);
+  shared::mediaActive.store(false, std::memory_order_release);
+  shared::audioPaused.store(false, std::memory_order_release);
 
   shared::lockState();
   shared::snap.running = false;
@@ -252,7 +252,7 @@ bool running() { return shared::running.load(std::memory_order_acquire); }
 bool isPlaying() {
   if (!shared::running.load(std::memory_order_acquire)) return false;
   shared::lockState();
-  const bool playing = (shared::snap.state == PlayState::Playing && !audioPaused.load(std::memory_order_acquire));
+  const bool playing = (shared::snap.state == PlayState::Playing && !shared::audioPaused.load(std::memory_order_acquire));
   shared::unlockState();
   return playing;
 }
@@ -274,7 +274,7 @@ void loop() {
   if (now - s_lastPosTickMs >= 500) {
     const uint32_t delta = now - s_lastPosTickMs;
     s_lastPosTickMs = now;
-    if (shared::snap.state == PlayState::Playing && !audioPaused.load(std::memory_order_acquire)) {
+    if (shared::snap.state == PlayState::Playing && !shared::audioPaused.load(std::memory_order_acquire)) {
       shared::snap.positionMs += delta;
       if (shared::snap.durationMs > 0 && shared::snap.positionMs > shared::snap.durationMs) {
         shared::snap.positionMs = shared::snap.durationMs;
@@ -307,7 +307,7 @@ Snapshot snapshot() {
   Snapshot copy = shared::snap;
   shared::unlockState();
   copy.running = shared::running.load();
-  copy.mediaActive = mediaActive.load();
+  copy.mediaActive = shared::mediaActive.load();
   return copy;
 }
 
@@ -350,7 +350,12 @@ void adjustVolume(const int delta) {
   net::sendReceiverControl("volume", next);
 }
 
-#else  // !ESP_PLATFORM — desktop simulator stub with demo media for UI checks
+
+}  // namespace miplay
+
+#else  // !ESP_PLATFORM
+// desktop simulator stub with demo media for UI checks
+namespace miplay {
 
 namespace {
 Snapshot s_demo;

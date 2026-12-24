@@ -475,8 +475,11 @@ struct TaskAliveGuard {
 // ---------------------------------------------------------------------------
 
 uint32_t localIpv4SAddr() {
-  if (WiFi.localIP().toInt() == 0) return htonl(0x7F000001UL);
-  return static_cast<uint32_t>(WiFi.localIP());
+  const IPAddress ip = WiFi.localIP();
+  const uint32_t hostOrder = (static_cast<uint32_t>(ip[0]) << 24) | (static_cast<uint32_t>(ip[1]) << 16) |
+                             (static_cast<uint32_t>(ip[2]) << 8) | static_cast<uint32_t>(ip[3]);
+  if (hostOrder == 0) return htonl(0x7F000001UL);
+  return htonl(hostOrder);
 }
 
 void ipv4Octets(uint32_t sAddr, uint8_t out[4]) {
@@ -1946,9 +1949,11 @@ int connectTcpTimeout(const char* host, int port, uint32_t timeoutMs) {
   addr.sin_family = AF_INET;
   addr.sin_port = htons(static_cast<uint16_t>(port));
   if (inet_aton(host, &addr.sin_addr) == 0) {
-    uint32_t ip = 0;
+    IPAddress ip;
     if (WiFi.hostByName(host, ip) != 1) return -1;
-    addr.sin_addr.s_addr = ip;
+    const uint32_t hostOrder = (static_cast<uint32_t>(ip[0]) << 24) | (static_cast<uint32_t>(ip[1]) << 16) |
+                               (static_cast<uint32_t>(ip[2]) << 8) | static_cast<uint32_t>(ip[3]);
+    addr.sin_addr.s_addr = htonl(hostOrder);
   }
 
   int fd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
