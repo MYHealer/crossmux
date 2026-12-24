@@ -12,6 +12,7 @@
 #include <Memory.h>
 #include <MiPlay.h>
 #include <MiPlayTimerUi.h>
+#include "MiPlayHalftone.h"
 #include <WiFi.h>
 
 #include <algorithm>
@@ -75,7 +76,7 @@ void drawFilledDisc(const GfxRenderer& renderer, const int cx, const int cy, con
 constexpr char kCoverDir[] = "/.crosspoint/miplay";
 constexpr char kCoverRawPath[] = "/.crosspoint/miplay/cover.src";
 constexpr char kCoverPartBmpPath[] = "/.crosspoint/miplay/cover.bmp.part";
-constexpr char kCoverBmpPath[] = "/.crosspoint/miplay/cover.bmp";
+constexpr char kCoverBmpPath[] = "/.crosspoint/miplay/cover.v2.bmp";
 constexpr int kCoverPixelSize = 220;
 
 std::atomic<bool> s_coverBusy{false};
@@ -108,9 +109,9 @@ bool convertDownloadedCover() {
   bool ok = false;
   if (Storage.openFileForRead("MIP", kCoverRawPath, input) && Storage.openFileForWrite("MIP", kCoverPartBmpPath, output)) {
     if (isJpeg) {
-      ok = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(input, output, kCoverPixelSize, kCoverPixelSize);
+      ok = JpegToBmpConverter::jpegFileToBmpStreamWithSize(input, output, kCoverPixelSize, kCoverPixelSize);
     } else {
-      ok = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(input, output, kCoverPixelSize, kCoverPixelSize);
+      ok = PngToBmpConverter::pngFileToBmpStreamWithSize(input, output, kCoverPixelSize, kCoverPixelSize);
     }
   }
   if (input.isOpen()) input.close();
@@ -489,13 +490,39 @@ void MiPlayActivity::drawCoverArt(const Rect& box, const bool useBitmap, const m
     HalFile file;
     if (Storage.openFileForRead("MIP", kCoverBmpPath, file)) {
       Bitmap bitmap(file);
-      if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-        const float scale = std::min({1.0f, static_cast<float>(box.width) / bitmap.getWidth(),
-                                      static_cast<float>(box.height) / bitmap.getHeight()});
-        const int w = std::max(1, static_cast<int>(bitmap.getWidth() * scale));
-        const int h = std::max(1, static_cast<int>(bitmap.getHeight() * scale));
-        renderer.drawBitmap(bitmap, box.x + (box.width - w) / 2, box.y + (box.height - h) / 2, box.width, box.height);
-        drawn = true;
+      if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
+        const int bw = bitmap.getWidth();
+        const int bh = bitmap.getHeight();
+        const float scale = std::min({1.0f, static_cast<float>(box.width) / bw, static_cast<float>(box.height) / bh});
+        const int w = std::max(1, static_cast<int>(bw * scale));
+        const int h = std::max(1, static_cast<int>(bh * scale));
+        const int drawX = box.x + (box.width - w) / 2;
+        const int drawY = box.y + (box.height - h) / 2;
+
+        // 2-bit Gray2 source -> black/white point stretch + 4x4 Bayer halftone on
+        // the plain 1-bit framebuffer. No gray-plane pass, so subsequent 5s
+        // progress FAST_REFRESH ticks never corrupt a differential baseline.
+        uint8_t grayRow[512] = {};
+        uint8_t fileRow[1024] = {};
+        int cachedSrcY = -1;
+        bool rowOk = true;
+        for (int ry = 0; ry < h && rowOk; ++ry) {
+          const int srcY = (ry * bh) / h;
+          if (srcY != cachedSrcY) {
+            if (bitmap.readRowGray(srcY, grayRow, fileRow) != BmpReaderError::Ok) {
+              rowOk = false;
+              break;
+            }
+            cachedSrcY = srcY;
+          }
+          for (int rx = 0; rx < w; ++rx) {
+            const uint8_t lum = grayRow[(rx * bw) / w];
+            if (miplay_halftone::isInk(rx, ry, lum)) {
+              renderer.drawPixel(drawX + rx, drawY + ry, true);
+            }
+          }
+        }
+        drawn = rowOk;
       }
       file.close();
     }
