@@ -361,11 +361,15 @@ void MiPlayActivity::loop() {
     miplay::nextTrack();
     dirty = true;
   }
-  if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageForward)) {
+  // Use ONLY logical Up/Down here: under default sideButtonLayout=PREV_NEXT,
+  // physical BTN_UP maps to both logical Up and logical PageBack (and BTN_DOWN
+  // maps to both Down and PageForward), so OR-ing Page* would apply +5 and -5
+  // on the same press and cancel volume changes to zero.
+  if (mappedInput.wasReleased(Button::Up)) {
     miplay::adjustVolume(5);
     dirty = true;
   }
-  if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageBack)) {
+  if (mappedInput.wasReleased(Button::Down)) {
     miplay::adjustVolume(-5);
     dirty = true;
   }

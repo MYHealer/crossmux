@@ -163,42 +163,44 @@ def build_scenarios(out_dir: Path) -> list[tuple[str, Timeline, list[Check], flo
     b.tap(9.0, "DOWN")
     b.tap(10.5, "DOWN")
     b.tap(12.0, "CONFIRM")      # MiPlay running in background
-    b.tap(15.5, "BACK")         # Back -> Apps, music keeps playing
-    b.tap(19.0, "BACK")         # Apps Back -> goHome() (InxRecent, focus on tabs)
-    b.shot(22.5, out_dir / "B01-home-returned.png")
-    b.tap(25.0, "DOWN")         # focus from tabs to first recent book (manual)
-    b.tap(28.0, "CONFIRM")      # open book into reader
-    b.shot(40.0, out_dir / "B02-reader-open.png")
-    b.tap(43.0, "CONFIRM")      # open classic reader menu (readerMenuStyle = LIST by default)
-    b.shot(48.5, out_dir / "B03-reader-menu-top.png")
-    b.tap(52.0, "UP")           # wrap from row 0 to last row = sleep timer row
-    b.shot(57.0, out_dir / "B04-menu-music-rows.png")
-    b.tap(60.5, "CONFIRM")      # open sleep timer OptionPopup on last row
-    b.shot(64.5, out_dir / "B05-timer-popup.png")
-    b.tap(68.0, "DOWN")         # highlight 15 min
-    b.tap(70.5, "CONFIRM")      # select 15 min -> popup closes, row value updates in place
-    b.shot(75.0, out_dir / "B06-timer-set-15.png")
-    b.tap(78.5, "UP")           # from last row (timer) one Up -> volume row
-    b.tap(82.0, "CONFIRM")      # open volume popup
-    b.shot(86.0, out_dir / "B07-volume-popup.png")
-    b.tap(89.5, "UP")           # from 60% (index 3) one Up -> 40% (index 2)
-    b.tap(92.0, "CONFIRM")      # apply 40% -> popup closes
-    b.shot(96.5, out_dir / "B08-volume-set-40.png")
-    # From volume row (N-2) go Up 3 rows to play/pause row (N-5)
-    b.tap(100.0, "UP")
-    b.tap(101.5, "UP")
-    b.tap(103.0, "UP")
-    b.tap(106.5, "CONFIRM")     # toggle pause in place
-    b.shot(111.0, out_dir / "B09-menu-paused.png")
-    b.tap(114.5, "CONFIRM")     # toggle back to playing
-    b.shot(119.0, out_dir / "B10-menu-resumed.png")
-    b.tap(122.5, "BACK")        # close reader menu back to book page
-    b.shot(127.0, out_dir / "B11-back-to-book.png")
-    b.add(130.5, "QUIT")
+    b.tap(15.5, "BACK")         # #1: MiPlay Back -> Apps (Content focus), music keeps playing
+    b.tap(19.0, "BACK")         # #2: Apps Content focus -> Tabs focus (handled by ActivityManager)
+    b.tap(22.5, "BACK")         # #3: Apps onBackButton() -> goHome() -> Home (InxRecent, Tabs focus)
+    b.shot(26.5, out_dir / "B01-home-returned.png")
+    b.tap(29.0, "DOWN")         # Home Tabs focus -> content index 0 (manual), as proven in Scenario C
+    b.tap(32.0, "CONFIRM")      # open book into reader
+    b.shot(44.0, out_dir / "B02-reader-open.png")
+    b.tap(47.0, "CONFIRM")      # open classic reader menu (readerMenuStyle = LIST by default)
+    b.shot(52.5, out_dir / "B03-reader-menu-top.png")
+    b.tap(56.0, "UP")           # wrap from row 0 to last row = sleep timer row
+    b.shot(61.0, out_dir / "B04-menu-music-rows.png")
+    b.tap(64.5, "CONFIRM")      # open sleep timer OptionPopup on last row
+    b.shot(68.5, out_dir / "B05-timer-popup.png")
+    b.tap(72.0, "DOWN")         # highlight 15 min
+    b.tap(74.5, "CONFIRM")      # select 15 min -> popup closes, row value updates in place
+    b.shot(79.0, out_dir / "B06-timer-set-15.png")
+    b.tap(82.5, "UP")           # from last row (timer) one Up -> volume row
+    b.tap(86.0, "CONFIRM")      # open volume popup
+    b.shot(90.0, out_dir / "B07-volume-popup.png")
+    b.tap(93.5, "UP")           # from 60% (index 3) one Up -> 40% (index 2)
+    b.tap(96.0, "CONFIRM")      # apply 40% -> popup closes
+    b.shot(100.5, out_dir / "B08-volume-set-40.png")
+    b.tap(104.0, "UP")          # from volume row (N-2) up 3 -> play/pause row (N-5)
+    b.tap(105.5, "UP")
+    b.tap(107.0, "UP")
+    b.tap(110.5, "CONFIRM")     # toggle pause in place
+    b.shot(115.0, out_dir / "B09-menu-paused.png")
+    b.tap(118.5, "CONFIRM")     # toggle back to playing
+    b.shot(123.0, out_dir / "B10-menu-resumed.png")
+    b.tap(126.5, "BACK")        # close reader menu back to book page
+    b.shot(131.0, out_dir / "B11-back-to-book.png")
+    b.add(135.0, "QUIT")
 
     b_checks = [
+        Check("B-Home", "Three Backs from MiPlay return to Home carousel (music still running in background)",
+              ["CrossMux用户手册", "总时长", "阅读次数"], []),
         Check("B04", "Reader menu shows MiPlay rows when MiPlay running in background",
-              ["定时", "音量", "播放 / 暂停"], []),
+              ["文字设置", "定时", "音量", "播放 / 暂停"], []),
         Check("B05", "Sleep timer OptionPopup opens with 15/45/60 min options",
               ["15 分钟", "45 分钟", "60 分钟"], []),
         Check("B06", "Selecting 15 min closes popup and updates timer row value in place",
@@ -214,7 +216,7 @@ def build_scenarios(out_dir: Path) -> list[tuple[str, Timeline, list[Check], flo
         Check("B11", "Back closes menu and returns to book page (timer label no longer drawn)",
               [], ["15 分钟", "45 分钟"]),
     ]
-    scenarios.append(("B-reader-menu-music", b, b_checks, 155.0))
+    scenarios.append(("B-reader-menu-music", b, b_checks, 165.0))
 
     # ---------------- Scenario C: pure reading hides music rows ----------------
     c = Timeline()
