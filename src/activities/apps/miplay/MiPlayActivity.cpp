@@ -75,17 +75,18 @@ void drawFilledDisc(const GfxRenderer& renderer, const int cx, const int cy, con
   renderer.drawArc(r, cx, cy, -1, -1, r, state);
 }
 
-// dir = -1 left-pointing triangle (tip at tipX), +1 right-pointing triangle.
+// dir = -1: left-pointing triangle with its TIP at tipX (base on right).
+// dir = +1: right-pointing triangle with its TIP at tipX (base on left).
 void drawTriangle(const GfxRenderer& renderer, const int tipX, const int cy, const int halfH, const int dir,
                   const bool state) {
-  const int baseHalf = static_cast<int>(halfH * 1.15);
+  const int baseW = static_cast<int>(halfH * 1.2);
   for (int dy = -halfH; dy <= halfH; ++dy) {
-    const int len = baseHalf - std::abs(dy);
+    const int len = baseW - (std::abs(dy) * baseW) / halfH;
     if (len <= 0) continue;
     if (dir < 0) {
-      renderer.fillRect(tipX, cy + dy, len, 1, state);
+      renderer.fillRect(tipX + baseW - len, cy + dy, len, 1, state);
     } else {
-      renderer.fillRect(tipX - len + 1, cy + dy, len, 1, state);
+      renderer.fillRect(tipX - len, cy + dy, len, 1, state);
     }
   }
 }
@@ -542,13 +543,13 @@ void MiPlayActivity::drawTransportRow(const Rect& prevR, const Rect& playR, cons
     const int cx = r.x + r.width / 2;
     const int cy = r.y + r.height / 2;
     if (i == 0) {
-      // |◀  : bar on left, triangle tip pointing left
-      renderer.fillRect(cx - 17, cy - 13, 4, 26, true);
-      drawTriangle(renderer, cx - 9, cy, 13, -1, true);
+      // |◀  : bar on left (cx-11..cx-7), triangle tip pointing left at cx-3, base to cx+11
+      renderer.fillRect(cx - 11, cy - 13, 4, 26, true);
+      drawTriangle(renderer, cx - 3, cy, 12, -1, true);
     } else {
-      // ▶|  : triangle tip pointing right, bar on right
-      drawTriangle(renderer, cx + 10, cy, 13, 1, true);
-      renderer.fillRect(cx + 13, cy - 13, 4, 26, true);
+      // ▶|  : triangle base at cx-11 tip pointing right at cx+3, bar on right (cx+7..cx+11)
+      drawTriangle(renderer, cx + 3, cy, 12, 1, true);
+      renderer.fillRect(cx + 7, cy - 13, 4, 26, true);
     }
   }
 
@@ -560,7 +561,7 @@ void MiPlayActivity::drawTransportRow(const Rect& prevR, const Rect& playR, cons
     renderer.fillRect(cx - 13, cy - 14, 8, 28, false);
     renderer.fillRect(cx + 5, cy - 14, 8, 28, false);
   } else {
-    drawTriangle(renderer, cx + 13, cy, 15, 1, false);
+    drawTriangle(renderer, cx + 11, cy, 15, 1, false);
   }
 }
 
