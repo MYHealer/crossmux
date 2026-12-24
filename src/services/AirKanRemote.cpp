@@ -308,7 +308,7 @@ bool loop() {
       [] { miplay::togglePlayPause(); },
       [] { miplay::adjustVolume(5); },
       [] { miplay::adjustVolume(-5); },
-      [] { miplay_ui::requestTimerPopupFlag() = true; },
+      [] { miplay_ui::requestSettingsPopupFlag() = true; },
       [] { miplay_ui::requestClosePlayerFlag() = true; },
 #else
       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,

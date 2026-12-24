@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated MiPlay / AirKan / casting-auto-open switch tests on the desktop simulator.
+"""Automated MiPlay pure-player UI, reader music controls, AirKan and cast-lifecycle tests.
 
 Runs four isolated scenarios in parallel (each in its own working directory with a
 fresh copy of the pre-seeded Chinese SD card `fs_`, and its own simulated external
@@ -62,7 +62,7 @@ class Scenario:
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SCREEN_PREFIX = "[SIM] SCREEN:"
-BOOK_MARKERS = ["1. 开始使用", "1/1  11%"]
+BOOK_MARKERS = ["首次使用建议按以下顺序操作", "1/1"]
 
 
 def parse_screens(log_text: str) -> list[str]:
@@ -104,163 +104,184 @@ def run_checks(screens: list[str], checks: list[Check]) -> list[str]:
 
 def build_scenarios(out_dir: Path) -> list[Scenario]:
     scenarios: list[Scenario] = []
+    # Strings that must NEVER appear on a pure playback screen:
+    NO_CLUTTER = ["MiPlay 音乐", "MiPlay:", "播放中", "定时", "睡眠定时"]
 
-    # ---------------- A: New player UI, buttons, timer & settings popups ----------------
+    # ---------------- A: Pure player UI, volume, next track & settings popup toggles ----------------
     a = Timeline()
-    a.tap(4.5, "RIGHT")
-    a.tap(6.5, "RIGHT")
-    a.tap(8.5, "DOWN")
-    a.tap(10.0, "DOWN")
-    a.tap(11.5, "CONFIRM")      # push MiPlay over Apps, auto-starts demo playback
-    a.shot(16.5, out_dir / "A01-clean-player.png")
-    a.tap(19.5, "CONFIRM")      # pause
-    a.shot(22.5, out_dir / "A02-paused.png")
-    a.tap(25.5, "CONFIRM")      # resume
-    a.shot(28.5, out_dir / "A03-resumed.png")
-    a.tap(31.5, "UP")
-    a.tap(33.0, "UP")           # volume 60 -> 70
-    a.shot(37.0, out_dir / "A04-volume-70.png")
-    a.tap(40.0, "RIGHT")        # next track -> Ideal
-    a.shot(44.0, out_dir / "A05-next-ideal.png")
-    a.tap(47.0, "LEFT")         # prev track -> Sunny Day (responsive prev key)
-    a.shot(51.0, out_dir / "A06-prev-sunny.png")
-    a.hold(54.0, "CONFIRM")     # long Confirm: timer OptionPopup
-    a.shot(58.0, out_dir / "A07-timer-popup.png")
-    a.tap(61.0, "DOWN")
-    a.tap(63.5, "CONFIRM")      # choose 15 min -> popup closes, value set, still playing
-    a.shot(68.0, out_dir / "A08-timer-set-15.png")
-    a.hold(71.0, "DOWN")        # long Down: playback settings popup
-    a.shot(75.0, out_dir / "A09-settings-popup.png")
-    a.tap(78.0, "DOWN")
-    a.tap(80.5, "CONFIRM")      # toggle AirKan ON from settings
-    a.shot(85.0, out_dir / "A10-airkan-on-status.png")
-    a.hold(88.5, "DOWN")
-    a.shot(92.5, out_dir / "A11-settings-airkan-on.png")
-    a.tap(95.5, "CONFIRM")      # settings highlight defaults to row 0 (MiPlay receiver) -> stop receiver
-    a.shot(100.0, out_dir / "A12-receiver-stopped.png")
-    a.tap(103.0, "CONFIRM")     # main Play key when receiver stopped -> start again
-    a.shot(107.0, out_dir / "A13-receiver-restarted.png")
-    a.add(110.0, "QUIT")
+    a.tap(4.5, "RIGHT")          # Home Tabs focus -> next tab
+    a.tap(6.5, "RIGHT")          # -> Apps tab
+    a.tap(8.5, "DOWN")           # focus Apps grid index 0
+    a.tap(10.0, "DOWN")          # index 1 MiPlay
+    a.tap(11.5, "CONFIRM")       # push MiPlay over Apps
+    a.shot(17.5, out_dir / "A01-clean-player.png")
+
+    a.tap(20.0, "UP")            # volume +5 -> 65%
+    a.tap(21.4, "UP")            # volume +5 -> 70%
+    a.shot(25.0, out_dir / "A02-volume-70.png")
+
+    a.tap(27.0, "DOWN")          # volume -5 -> 65%
+    a.tap(28.4, "DOWN")          # volume -5 -> 60%
+    a.tap(30.5, "RIGHT")         # next track -> Ideal
+    a.shot(35.0, out_dir / "A03-next-track.png")
+
+    a.hold(38.0, "CONFIRM", 1100)  # long Confirm opens Playback settings popup
+    a.shot(42.5, out_dir / "A04-settings-popup.png")
+
+    a.tap(45.0, "DOWN")          # select AirKan row (index 1)
+    a.tap(47.5, "CONFIRM")       # toggle AirKan ON, popup closes
+    a.shot(52.0, out_dir / "A05-back-to-player.png")
+
+    a.hold(55.0, "CONFIRM", 1100)  # reopen settings to verify AirKan now ON
+    a.shot(59.5, out_dir / "A06-settings-airkan-on.png")
+
+    # Move highlight back to row 0 (MiPlay receiver) via UP wrap and toggle receiver OFF
+    a.tap(62.0, "UP")            # from row 0 wraps to row 1? Explicitly DOWN/UP: index starts 0; use UP twice from 0 -> 0 in 2-item list
+    a.tap(63.2, "UP")            # 0 -> 1 -> 0 guarantees highlight on row 0
+    a.tap(65.0, "CONFIRM")       # toggle MiPlay receiver OFF, popup closes
+    a.shot(69.0, out_dir / "A07-receiver-stopped.png")
+
+    a.tap(72.0, "CONFIRM")       # short Confirm restarts receiver -> demo track resets to Sunny Day
+    a.shot(77.0, out_dir / "A08-restarted.png")
+
+    a.tap(80.0, "BACK")          # pop player back to Apps (music keeps running)
+    a.shot(85.0, out_dir / "A09-back-to-apps.png")
+    a.add(90.0, "QUIT")
 
     a_checks = [
-        Check("A01", "Clean player face without MiPlay/AirKan switch boxes; playing, timer off, vol 60%",
-              ["Sunny Day", "播放中", "睡眠定时", "播放设置", "60%"],
-              ["MiPlay 开", "AirKan 开", "AirKan 关", "监听中"]),
-        Check("A02", "Short Confirm pauses (text state flips)", ["已暂停", "Sunny Day"], ["播放中"]),
-        Check("A03", "Short Confirm resumes", ["播放中", "Sunny Day"], ["已暂停"]),
-        Check("A04", "Physical Up twice raises volume 60% -> 70%", ["70%"], []),
-        Check("A05", "Next button/key skips responsively to Ideal", ["Ideal", "Zhao Lei"], ["Sunny Day"]),
-        Check("A06", "Prev button/key switches back to previous track Sunny Day", ["Sunny Day"], ["Ideal"]),
-        Check("A07", "Long Confirm opens Sleep Timer preset popup (not blind cycling)",
-              ["15 分钟", "45 分钟", "60 分钟"], []),
-        Check("A08", "Picking 15 min closes popup, sets timer label, and never paused music",
-              ["睡眠定时", "15 分钟", "播放中"], ["45 分钟"]),
-        Check("A09", "Long Down opens Playback settings with MiPlay/AirKan inside (not on main face)",
-              ["播放设置", "MiPlay 接收器：开启", "AirKan 手机翻页遥控：关闭"], []),
-        Check("A10", "Turning AirKan ON from settings closes popup and shows small status text",
-              ["AirKan: 监听中", "播放中"], ["AirKan 手机翻页遥控：开启", "MiPlay 开"]),
-        Check("A11", "Reopening settings reflects persisted AirKan ON state",
-              ["AirKan 手机翻页遥控：开启"], ["AirKan 手机翻页遥控：关闭"]),
-        Check("A12", "Stopping MiPlay receiver from settings works; AirKan stays ON independently",
-              ["MiPlay：未启动", "监听中"], ["播放中"]),
-        Check("A13", "Short Play key restarts MiPlay receiver cleanly", ["播放中"], ["MiPlay：未启动"]),
+        Check("A01", "Pure player shows cover/track/artist/volume with NO big header, NO MiPlay status text, NO timer",
+              ["Sunny Day", "Jay Chou - Ye Hui Mei", "60%"], NO_CLUTTER),
+        Check("A02", "Physical Up key raises volume to 70% on pure player",
+              ["70%", "Sunny Day"], NO_CLUTTER + ["60%"]),
+        Check("A03", "Down key restores 60% and Right key skips to next track",
+              ["Ideal", "60%"], NO_CLUTTER + ["70%", "Sunny Day"]),
+        Check("A04", "Long Confirm opens secondary Playback settings popup with receiver & AirKan rows",
+              ["播放设置", "MiPlay 接收器：开启", "AirKan 手机翻页遥控：开启"], ["定时", "睡眠定时"]),
+        Check("A05", "Toggling AirKan in settings closes popup and returns to clean player",
+              ["Ideal", "60%"], ["播放设置", "MiPlay 接收器："] + NO_CLUTTER),
+        Check("A06", "Reopened settings popup shows AirKan now ON",
+              ["播放设置", "MiPlay 接收器：开启", "AirKan 手机翻页遥控：开启"], ["定时"]),
+        Check("A07", "Stopping MiPlay receiver in settings closes popup back to player",
+              ["60%"], ["播放设置", "MiPlay 接收器："]),
+        Check("A08", "Short Confirm restarts receiver from player screen",
+              ["Sunny Day"], NO_CLUTTER),
+        Check("A09", "Back pops player back to Apps list",
+              ["MiPlay 音乐"], ["Sunny Day", "60%"]),
     ]
-    scenarios.append(Scenario("A-player-ui-popups", a, a_checks, 135.0))
+    scenarios.append(Scenario("A-pure-player", a, a_checks, 110.0))
 
-    # ---------------- B: Reader-menu in-place music controls (proven path) ----------------
+    # ---------------- B: Background music reader menu 4 music rows (no timer row) ----------------
     b = Timeline()
     b.tap(4.5, "RIGHT")
     b.tap(6.5, "RIGHT")
     b.tap(8.5, "DOWN")
     b.tap(10.0, "DOWN")
-    b.tap(11.5, "CONFIRM")
-    b.tap(15.5, "BACK")         # pop MiPlay -> back to Apps underneath, music continues
-    b.tap(19.0, "BACK")         # Apps Content -> Tabs focus
-    b.tap(22.5, "BACK")         # Apps goHome() -> Home (InxRecent)
-    b.shot(26.5, out_dir / "B01-home-returned.png")
-    b.tap(29.0, "DOWN")
-    b.tap(32.0, "CONFIRM")
-    b.shot(44.0, out_dir / "B02-reader-open.png")
-    b.tap(47.0, "CONFIRM")
-    b.shot(52.5, out_dir / "B03-reader-menu-top.png")
-    b.tap(56.0, "UP")
-    b.shot(61.0, out_dir / "B04-menu-music-rows.png")
-    b.tap(64.5, "CONFIRM")
-    b.shot(68.5, out_dir / "B05-timer-popup.png")
-    b.tap(72.0, "DOWN")
-    b.tap(74.5, "CONFIRM")
-    b.shot(79.0, out_dir / "B06-timer-set-15.png")
-    b.tap(82.5, "UP")
-    b.tap(86.0, "CONFIRM")
-    b.shot(90.0, out_dir / "B07-volume-popup.png")
-    b.tap(93.5, "UP")
-    b.tap(96.0, "CONFIRM")
-    b.shot(100.5, out_dir / "B08-volume-set-40.png")
-    b.tap(104.0, "UP")
-    b.tap(105.5, "UP")
-    b.tap(107.0, "UP")
-    b.tap(110.5, "CONFIRM")
-    b.shot(115.0, out_dir / "B09-menu-paused.png")
-    b.tap(118.5, "CONFIRM")
-    b.shot(123.0, out_dir / "B10-menu-resumed.png")
-    b.tap(126.5, "BACK")
-    b.shot(131.0, out_dir / "B11-back-to-book.png")
-    b.add(135.0, "QUIT")
+    b.tap(11.5, "CONFIRM")       # MiPlay running
+    b.tap(16.0, "BACK")          # #1: MiPlay -> Apps (Content focus), music continues
+    b.tap(19.5, "BACK")          # #2: Apps Content -> Tabs focus
+    b.tap(23.0, "BACK")          # #3: Apps Back -> goHome() (Home, Tabs focus)
+    b.shot(26.5, out_dir / "B01-home-background-music.png")
+    b.tap(29.5, "DOWN")          # focus first recent book (User Guide)
+    b.tap(32.5, "CONFIRM")       # open book into reader
+    b.shot(39.0, out_dir / "B02-reader-open.png")
+    b.tap(42.0, "CONFIRM")       # open classic reader menu
+    b.tap(45.0, "UP")            # wrap row 0 -> last row = Volume (timer row removed!)
+    b.shot(50.0, out_dir / "B03-menu-music-rows.png")
+    b.tap(53.0, "CONFIRM")       # open Volume popup
+    b.shot(57.0, out_dir / "B04-volume-popup.png")
+    b.tap(60.0, "UP")            # 60% index 3 -> 40% index 2
+    b.tap(62.5, "CONFIRM")       # apply 40%
+    b.shot(67.0, out_dir / "B05-volume-40.png")
+    b.tap(70.0, "UP")            # from Volume row (N-1) 3x Up -> Play/Pause row (N-4)
+    b.tap(71.3, "UP")
+    b.tap(72.6, "UP")
+    b.tap(75.0, "CONFIRM")       # pause in place
+    b.shot(80.0, out_dir / "B06-menu-paused.png")
+    b.tap(83.0, "CONFIRM")       # resume in place
+    b.shot(88.0, out_dir / "B07-menu-resumed.png")
+    b.tap(91.0, "BACK")          # close menu -> back to exact book page
+    b.shot(96.0, out_dir / "B08-back-to-book.png")
+    b.add(101.0, "QUIT")
 
     b_checks = [
-        Check("B-Home", "Back pops MiPlay cleanly and returns to Home (music in background)",
+        Check("B-Home", "Three Backs return to Home while music keeps running in background",
               ["CrossMux用户手册", "总时长", "阅读次数"], []),
-        Check("B04", "Reader menu shows MiPlay rows while MiPlay running", ["文字设置", "定时", "音量", "播放 / 暂停"], []),
-        Check("B05", "Reader menu timer popup opens", ["15 分钟", "45 分钟", "60 分钟"], []),
-        Check("B06", "Timer 15 min applied in place", ["15 分钟", "定时"], ["45 分钟"]),
-        Check("B07", "Volume popup opens", ["20%", "80%", "100%"], []),
-        Check("B08", "Volume 40% applied in place", ["40%", "音量"], ["80%"]),
-        Check("B09", "In-place pause in reader menu works", ["播放 / 暂停", "已暂停", "定时"], ["播放中"]),
-        Check("B10", "In-place resume in reader menu works", ["播放 / 暂停", "播放中"], ["已暂停"]),
-        Check("B11", "Back closes reader menu back to book", BOOK_MARKERS, ["45 分钟"]),
+        Check("B03", "Reader menu shows 4 music rows (Play/Pause, Prev, Next, Volume) and NO timer row",
+              ["播放 / 暂停", "上一曲", "下一曲", "音量", "60%"], ["定时", "睡眠定时", "15 分钟"]),
+        Check("B04", "Volume OptionPopup opens with 20/80/100% choices",
+              ["20%", "80%", "100%"], ["定时"]),
+        Check("B05", "Choosing 40% closes popup and updates Volume row value in place",
+              ["40%", "音量"], ["80%"] + ["定时"]),
+        Check("B06", "Play/Pause row pauses music in place without closing menu",
+              ["播放 / 暂停", "已暂停", "音量", "40%"], ["播放中", "定时"]),
+        Check("B07", "Play/Pause row resumes music in place",
+              ["播放 / 暂停", "播放中", "40%"], ["已暂停", "定时"]),
+        Check("B08", "Back closes menu and returns to exact original book page",
+              BOOK_MARKERS, ["40%", "定时"]),
     ]
-    scenarios.append(Scenario("B-reader-menu-music", b, b_checks, 160.0))
+    scenarios.append(Scenario("B-reader-music-no-timer", b, b_checks, 125.0))
 
-    # ---------------- C: Pure reading hides music rows ----------------
+    # ---------------- C: Pure reading menu has zero music rows and zero timer ----------------
     c = Timeline()
-    c.tap(6.0, "DOWN")
-    c.tap(9.0, "CONFIRM")
-    c.shot(20.0, out_dir / "C01-reader-no-music.png")
-    c.tap(23.0, "CONFIRM")
-    c.tap(28.0, "UP")
-    c.shot(32.5, out_dir / "C02-menu-no-music-rows.png")
-    c.add(36.0, "QUIT")
-    c_checks = [
-        Check("C02", "Without MiPlay running reader menu has no music rows",
-              ["文字设置"], ["播放 / 暂停", "音量"]),
-    ]
-    scenarios.append(Scenario("C-reader-menu-hidden", c, c_checks, 60.0))
+    c.tap(6.0, "DOWN")           # Home Tabs -> content first book
+    c.tap(9.0, "CONFIRM")        # open manual
+    c.shot(15.5, out_dir / "C01-book-open.png")
+    c.tap(18.5, "CONFIRM")       # open reader menu
+    c.shot(24.0, out_dir / "C02-menu-no-music-no-timer.png")
+    c.add(29.0, "QUIT")
 
-    # ---------------- D: Auto-open on cast, auto-return to original page, Back suppression ----------------
+    c_checks = [
+        Check("C01", "Opened User Guide book page without starting MiPlay", BOOK_MARKERS, ["MiPlay"]),
+        Check("C02", "Pure reading menu shows Text settings as last row with no music rows and no timer",
+              ["文字设置"], ["播放 / 暂停", "MiPlay", "定时", "睡眠定时"]),
+    ]
+    scenarios.append(Scenario("C-pure-reading", c, c_checks, 50.0))
+
+    # ---------------- D: Cast auto-open -> auto-exit to original page -> manual Back no re-open ----------------
     d = Timeline()
-    d.tap(5.0, "DOWN")
-    d.tap(8.0, "CONFIRM")       # open manual book from Chinese Home -> original reading page
-    d.shot(16.0, out_dir / "D01-reading-before-cast.png")
-    d.shot(25.0, out_dir / "D02-auto-opened-by-cast.png")
-    d.shot(37.0, out_dir / "D03-auto-returned-after-cast-end.png")
-    d.shot(48.0, out_dir / "D04-second-cast-auto-opens.png")
-    d.tap(52.0, "BACK")         # user manually leaves player to keep reading while listening
-    d.shot(56.0, out_dir / "D05-back-to-book-no-forced-reopen.png")
-    d.add(70.0, "QUIT")
+    # Cast 1 on Home
+    d.shot(7.0, out_dir / "D01-before-cast.png")
+    # External start at 9.0s -> auto-open player ~10s
+    d.shot(15.0, out_dir / "D02-auto-opened-by-cast.png")
+    # External stop at 17.0s -> auto-exit after 2.5s grace -> Home ~21s
+    d.shot(24.5, out_dir / "D03-auto-exit-back-home.png")
+    # Open User Guide book
+    d.tap(27.5, "DOWN")
+    d.tap(30.0, "CONFIRM")
+    d.shot(36.0, out_dir / "D04-book-open-before-cast.png")
+    # External start at 39.0s -> auto-push player over book
+    d.shot(44.5, out_dir / "D05-auto-open-over-book.png")
+    # External stop at 47.0s -> auto-pop back to exact book page ~51s
+    d.shot(56.0, out_dir / "D06-auto-back-to-book-position.png")
+    # External start at 59.0s -> auto-open over book again
+    d.shot(64.0, out_dir / "D07-reopened-on-next-cast.png")
+    # Manual Back at 67.0s -> returns to book page immediately and suppresses re-open while cast active
+    d.tap(67.0, "BACK")
+    d.shot(72.0, out_dir / "D08-manual-back-to-book.png")
+    d.shot(81.0, out_dir / "D09-no-force-reopen-while-casting.png")
+    d.add(86.0, "QUIT")
+
+    d_cast = [
+        (9.0, "start"),
+        (17.0, "stop"),
+        (39.0, "start"),
+        (47.0, "stop"),
+        (59.0, "start"),
+    ]
 
     d_checks = [
-        Check("D01", "User starts on original book page", BOOK_MARKERS, []),
-        Check("D02", "External cast start auto-pushes MiPlay player without navigating apps",
-              ["MiPlay 音乐", "Sunny Day", "播放中"], []),
-        Check("D03", "Cast exit auto-pops back to exact original book page & progress",
-              BOOK_MARKERS, []),
-        Check("D04", "Next cast session re-arms auto-open and pushes MiPlay again",
-              ["MiPlay 音乐", "播放中"], []),
-        Check("D05", "Manual Back returns to book page and never force-reopens during ongoing cast",
-              BOOK_MARKERS, ["MiPlay 音乐"], no_later=True),
+        Check("D01", "Starts on Home before any casting", ["总时长", "阅读次数"], ["Sunny Day"]),
+        Check("D02", "Phone casting auto-pushes MiPlay player over Home", ["Sunny Day", "60%"], NO_CLUTTER),
+        Check("D03", "Phone ending cast auto-exits player back to Home", ["总时长", "阅读次数"], ["Sunny Day"]),
+        Check("D04", "Opened book page before next cast", BOOK_MARKERS, ["Sunny Day"]),
+        Check("D05", "Incoming cast pushes player on top of open book", ["Sunny Day"], NO_CLUTTER),
+        Check("D06", "Ending cast pops player back to exact original book page", BOOK_MARKERS, ["Sunny Day"]),
+        Check("D07", "Next cast session auto-opens player again", ["Sunny Day"], NO_CLUTTER),
+        Check("D08", "Manual Back on player returns immediately to original book page", BOOK_MARKERS, ["Sunny Day"]),
+        Check("D09", "Player does NOT force-reopen during same cast after manual Back", BOOK_MARKERS, ["Sunny Day"], no_later=True),
     ]
-    scenarios.append(Scenario("D-cast-auto-lifecycle", d, d_checks, 110.0,
-                              cast_events=[(20.0, "start"), (30.0, "stop"), (43.0, "start"), (64.0, "stop")]))
+    scenarios.append(Scenario("D-cast-lifecycle", d, d_checks, 105.0, d_cast))
+
     return scenarios
 
 

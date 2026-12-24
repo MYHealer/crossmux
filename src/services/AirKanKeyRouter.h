@@ -18,7 +18,7 @@ struct KeyOps {
   void (*playPause)();
   void (*volUp)();
   void (*volDown)();
-  void (*timerPopup)();
+  void (*settingsPopup)();
   void (*closeMusicToPrevious)();
 
   // Non-music (reading / general UI) actions via remote_action::deliver
@@ -51,7 +51,7 @@ inline void routeKey(const int key, const RouteTarget target, const KeyOps& ops)
         if (ops.volDown) ops.volDown();
         break;
       case AIRKAN_KEY_MENU:
-        if (ops.timerPopup) ops.timerPopup();
+        if (ops.settingsPopup) ops.settingsPopup();
         break;
       case AIRKAN_KEY_POWER:
         if (ops.closeMusicToPrevious) ops.closeMusicToPrevious();

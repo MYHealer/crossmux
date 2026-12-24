@@ -11,7 +11,7 @@
 namespace {
 
 int counts[16] = {0};
-enum Idx { PrevTrack = 0, NextTrack, PlayPause, VolUp, VolDown, TimerPopup, CloseMusic,
+enum Idx { PrevTrack = 0, NextTrack, PlayPause, VolUp, VolDown, SettingsPopup, CloseMusic,
            PrevPage, NextPage, Confirm, Back, ReaderMenu };
 
 void bump(Idx i) { counts[i]++; }
@@ -20,7 +20,7 @@ void fNextTrack() { bump(NextTrack); }
 void fPlayPause() { bump(PlayPause); }
 void fVolUp() { bump(VolUp); }
 void fVolDown() { bump(VolDown); }
-void fTimerPopup() { bump(TimerPopup); }
+void fSettingsPopup() { bump(SettingsPopup); }
 void fCloseMusic() { bump(CloseMusic); }
 void fPrevPage() { bump(PrevPage); }
 void fNextPage() { bump(NextPage); }
@@ -43,7 +43,7 @@ void expectOnly(Idx expected) {
 }  // namespace
 
 int main() {
-  airkan_router::KeyOps ops = {fPrevTrack, fNextTrack, fPlayPause, fVolUp, fVolDown, fTimerPopup,
+  airkan_router::KeyOps ops = {fPrevTrack, fNextTrack, fPlayPause, fVolUp, fVolDown, fSettingsPopup,
                                fCloseMusic, fPrevPage, fNextPage, fConfirm, fBack, fReaderMenu};
 
   using T = airkan_router::RouteTarget;
@@ -57,7 +57,7 @@ int main() {
   resetCounts(); airkan_router::routeKey(AIRKAN_KEY_ENTER, T::Music, ops); expectOnly(PlayPause);
   resetCounts(); airkan_router::routeKey(AIRKAN_KEY_VOL_UP, T::Music, ops); expectOnly(VolUp);
   resetCounts(); airkan_router::routeKey(AIRKAN_KEY_VOL_DOWN, T::Music, ops); expectOnly(VolDown);
-  resetCounts(); airkan_router::routeKey(AIRKAN_KEY_MENU, T::Music, ops); expectOnly(TimerPopup);
+  resetCounts(); airkan_router::routeKey(AIRKAN_KEY_MENU, T::Music, ops); expectOnly(SettingsPopup);
   resetCounts(); airkan_router::routeKey(AIRKAN_KEY_POWER, T::Music, ops); expectOnly(CloseMusic);
 
   // ---- On reading interface: keys keep driving reading, never skip tracks ----

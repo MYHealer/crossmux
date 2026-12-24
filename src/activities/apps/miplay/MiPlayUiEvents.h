@@ -15,7 +15,7 @@ inline bool& autoPushedFlag() {
   return v;
 }
 
-inline bool& requestTimerPopupFlag() {
+inline bool& requestSettingsPopupFlag() {
   static bool v = false;
   return v;
 }

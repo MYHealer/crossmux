@@ -36,8 +36,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
     MIPLAY_PLAY_PAUSE,
     MIPLAY_PREV_TRACK,
     MIPLAY_NEXT_TRACK,
-    MIPLAY_VOLUME,
-    MIPLAY_SLEEP_TIMER
+    MIPLAY_VOLUME
   };
 
   struct MenuItem {

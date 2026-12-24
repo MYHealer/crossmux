@@ -8,40 +8,6 @@
 #include <string.h>
 
 static miplay_ctrl::TrackSkipDebouncer s_trackSkipDebouncer;
-static uint32_t s_sleepTimerDeadlineMs = 0;
-static uint16_t s_sleepTimerMinutes = 0;
-
-namespace miplay {
-void setSleepTimerMinutes(const int minutes) {
-  if (minutes <= 0) {
-    s_sleepTimerDeadlineMs = 0;
-    s_sleepTimerMinutes = 0;
-    return;
-  }
-  s_sleepTimerMinutes = static_cast<uint16_t>(minutes > 600 ? 600 : minutes);
-  s_sleepTimerDeadlineMs = millis() + static_cast<uint32_t>(s_sleepTimerMinutes) * 60000UL;
-}
-
-int sleepTimerMinutes() { return s_sleepTimerMinutes; }
-
-uint32_t sleepTimerRemainingSec() {
-  if (s_sleepTimerDeadlineMs == 0 || s_sleepTimerMinutes == 0) return 0;
-  const int32_t remMs = static_cast<int32_t>(s_sleepTimerDeadlineMs - millis());
-  return remMs > 0 ? static_cast<uint32_t>((remMs + 999) / 1000) : 0;
-}
-
-namespace {
-void checkSleepTimerDue() {
-  if (s_sleepTimerDeadlineMs == 0) return;
-  if (static_cast<int32_t>(millis() - s_sleepTimerDeadlineMs) >= 0) {
-    s_sleepTimerDeadlineMs = 0;
-    s_sleepTimerMinutes = 0;
-    // Only pause when currently playing: togglePlayPause() is never used as a resume.
-    if (snapshot().state == PlayState::Playing) togglePlayPause();
-  }
-}
-}  // namespace
-}  // namespace miplay
 
 #if defined(ESP_PLATFORM)
 
@@ -270,7 +236,6 @@ bool start() {
 }
 
 void stop() {
-  setSleepTimerMinutes(0);
   if (!shared::running.load()) return;
   shared::running.store(false, std::memory_order_release);
   net::stop();
@@ -300,7 +265,6 @@ bool isPlaying() {
 }
 
 void loop() {
-  checkSleepTimerDue();
   if (!shared::running.load(std::memory_order_acquire)) return;
 
   const uint32_t now = millis();
@@ -450,7 +414,6 @@ bool start() {
 }
 
 void stop() {
-  setSleepTimerMinutes(0);
   s_demoRunning = false;
   s_demo.running = false;
   s_demo.connected = false;
@@ -483,7 +446,6 @@ void simSetCastActive(bool active) {
 }
 
 void loop() {
-  checkSleepTimerDue();
   // Simulator-only external cast command file (used by automated switch tests).
   static const char* castCmdPath = std::getenv("CROSSPOINT_SIM_CAST_FILE");
   if (castCmdPath && *castCmdPath) {

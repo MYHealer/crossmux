@@ -3,7 +3,7 @@
 #include <BlePageTurner.h>
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
-#include <MiPlayTimerUi.h>
+#include <MiPlayVolumeUi.h>
 #endif
 #if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
 #include "services/AirKanRemote.h"
@@ -1717,7 +1717,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     case EpubReaderMenuActivity::MenuAction::MIPLAY_PREV_TRACK:
     case EpubReaderMenuActivity::MenuAction::MIPLAY_NEXT_TRACK:
     case EpubReaderMenuActivity::MenuAction::MIPLAY_VOLUME:
-    case EpubReaderMenuActivity::MenuAction::MIPLAY_SLEEP_TIMER:
       // Handled in-place (or via OptionPopup) without closing the menu.
       break;
 #endif
@@ -4506,8 +4505,6 @@ std::string EpubReaderActivity::moreRowValue(int row) const {
       return miplay::playStateValueStr();
     case MA::MIPLAY_VOLUME:
       return std::to_string(miplay::snapshot().volume) + "%";
-    case MA::MIPLAY_SLEEP_TIMER:
-      return miplay::sleepTimerValueStr();
 #endif
     case MA::IMAGE_SCALING: {
       // Same labels the reader menu's option popup offers, so the row's value
@@ -4617,12 +4614,6 @@ void EpubReaderActivity::activateMoreRow(int row) {
     case MA::MIPLAY_VOLUME:
       overlayPopup.show(StrId::STR_MIPLAY_VOLUME, miplay::volumeOptionLabels(), miplay::volumeChoiceIndex(),
                         [this](int idx) { miplay::setVolume(miplay::kVolumeChoices[idx]); });
-      paintOverlayPopup();
-      return;
-    case MA::MIPLAY_SLEEP_TIMER:
-      overlayPopup.show(StrId::STR_MIPLAY_TIMER, miplay::sleepTimerOptionIds(), miplay::kSleepTimerChoiceCount,
-                        miplay::sleepTimerChoiceIndex(),
-                        [this](int idx) { miplay::setSleepTimerMinutes(miplay::kSleepTimerChoices[idx]); });
       paintOverlayPopup();
       return;
 #endif

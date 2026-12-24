@@ -18,7 +18,7 @@
 
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
-#include <MiPlayTimerUi.h>
+#include <MiPlayVolumeUi.h>
 #endif
 
 namespace fui = freeink::ui;
@@ -121,7 +121,6 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
     items.push_back({MenuAction::MIPLAY_PREV_TRACK, StrId::STR_MIPLAY_PREV});
     items.push_back({MenuAction::MIPLAY_NEXT_TRACK, StrId::STR_MIPLAY_NEXT});
     items.push_back({MenuAction::MIPLAY_VOLUME, StrId::STR_MIPLAY_VOLUME});
-    items.push_back({MenuAction::MIPLAY_SLEEP_TIMER, StrId::STR_MIPLAY_TIMER});
   }
 #endif
 }
@@ -231,15 +230,6 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
     requestUpdate();
     return;
   }
-  if (selectedAction == MenuAction::MIPLAY_SLEEP_TIMER) {
-    optionPopup.show(StrId::STR_MIPLAY_TIMER, miplay::sleepTimerOptionIds(), miplay::kSleepTimerChoiceCount,
-                     miplay::sleepTimerChoiceIndex(), [this](int idx) {
-                       miplay::setSleepTimerMinutes(miplay::kSleepTimerChoices[idx]);
-                       requestUpdate();
-                     });
-    requestUpdate();
-    return;
-  }
 #endif
 
   setResult(MenuResult{static_cast<int>(selectedAction), pendingOrientation,
@@ -309,8 +299,6 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
     } else if (action == MenuAction::MIPLAY_VOLUME) {
       snprintf(volumeValueBuf_, sizeof(volumeValueBuf_), "%u%%", static_cast<unsigned>(miplay::snapshot().volume));
       menuRowItems[i].value = volumeValueBuf_;
-    } else if (action == MenuAction::MIPLAY_SLEEP_TIMER) {
-      menuRowItems[i].value = miplay::sleepTimerValueStr();
     }
 #endif
   }
