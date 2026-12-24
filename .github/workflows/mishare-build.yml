@@ -1,0 +1,42 @@
+name: MiShare Book Transfer Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mishare]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mishare-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Waveshare 3.97 + MiShare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install PlatformIO Core
+        run: pip install pioarduino==6.2.0
+
+      - name: Prepare platform tools
+        run: python scripts/patch_pioarduino_cache.py --prepare-platform
+
+      - name: Build firmware
+        run: pio run -e waveshare_epaper_397_mishare
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: crossmux-waveshare-397-mishare
+          path: .pio/build/waveshare_epaper_397_mishare/*.bin
+          if-no-files-found: error
