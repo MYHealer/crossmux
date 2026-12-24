@@ -1,6 +1,10 @@
 #include "EpubReaderActivity.h"
 
 #include <BlePageTurner.h>
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#include <MiPlayTimerUi.h>
+#endif
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
 #include <Epub/css/CssParser.h>
@@ -1699,6 +1703,15 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     case EpubReaderMenuActivity::MenuAction::FRONTLIGHT:
       // Handled in-place by EpubReaderMenuActivity using the live frontlight HAL.
       break;
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    case EpubReaderMenuActivity::MenuAction::MIPLAY_PLAY_PAUSE:
+    case EpubReaderMenuActivity::MenuAction::MIPLAY_PREV_TRACK:
+    case EpubReaderMenuActivity::MenuAction::MIPLAY_NEXT_TRACK:
+    case EpubReaderMenuActivity::MenuAction::MIPLAY_VOLUME:
+    case EpubReaderMenuActivity::MenuAction::MIPLAY_SLEEP_TIMER:
+      // Handled in-place (or via OptionPopup) without closing the menu.
+      break;
+#endif
     case EpubReaderMenuActivity::MenuAction::AUTO_PAGE_TURN:
     case EpubReaderMenuActivity::MenuAction::ROTATE_SCREEN:
       // Both open option popups inside EpubReaderMenuActivity and only reach
@@ -4464,6 +4477,14 @@ std::string EpubReaderActivity::moreRowValue(int row) const {
       return SETTINGS.screenInverted ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
     case MA::FRONTLIGHT:
       return Frontlight.isOn() ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    case MA::MIPLAY_PLAY_PAUSE:
+      return miplay::playStateValueStr();
+    case MA::MIPLAY_VOLUME:
+      return std::to_string(miplay::snapshot().volume) + "%";
+    case MA::MIPLAY_SLEEP_TIMER:
+      return miplay::sleepTimerValueStr();
+#endif
     case MA::IMAGE_SCALING: {
       // Same labels the reader menu's option popup offers, so the row's value
       // and the popup's highlighted entry always agree.
@@ -4555,6 +4576,32 @@ void EpubReaderActivity::activateMoreRow(int row) {
       }
       return;
     }
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    case MA::MIPLAY_PLAY_PAUSE:
+    case MA::MIPLAY_PREV_TRACK:
+    case MA::MIPLAY_NEXT_TRACK: {
+      if (action == MA::MIPLAY_PLAY_PAUSE) miplay::togglePlayPause();
+      if (action == MA::MIPLAY_PREV_TRACK) miplay::prevTrack();
+      if (action == MA::MIPLAY_NEXT_TRACK) miplay::nextTrack();
+      {
+        RenderLock lock;
+        renderOverlay();
+        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+      }
+      return;
+    }
+    case MA::MIPLAY_VOLUME:
+      overlayPopup.show(StrId::STR_MIPLAY_VOLUME, miplay::volumeOptionLabels(), miplay::volumeChoiceIndex(),
+                        [this](int idx) { miplay::setVolume(miplay::kVolumeChoices[idx]); });
+      paintOverlayPopup();
+      return;
+    case MA::MIPLAY_SLEEP_TIMER:
+      overlayPopup.show(StrId::STR_MIPLAY_TIMER, miplay::sleepTimerOptionIds(), miplay::kSleepTimerChoiceCount,
+                        miplay::sleepTimerChoiceIndex(),
+                        [this](int idx) { miplay::setSleepTimerMinutes(miplay::kSleepTimerChoices[idx]); });
+      paintOverlayPopup();
+      return;
+#endif
     default:
       break;
   }

@@ -4,6 +4,41 @@
 #include <Arduino.h>
 #include <string.h>
 
+static uint32_t s_sleepTimerDeadlineMs = 0;
+static uint16_t s_sleepTimerMinutes = 0;
+
+namespace miplay {
+void setSleepTimerMinutes(const int minutes) {
+  if (minutes <= 0) {
+    s_sleepTimerDeadlineMs = 0;
+    s_sleepTimerMinutes = 0;
+    return;
+  }
+  s_sleepTimerMinutes = static_cast<uint16_t>(minutes > 600 ? 600 : minutes);
+  s_sleepTimerDeadlineMs = millis() + static_cast<uint32_t>(s_sleepTimerMinutes) * 60000UL;
+}
+
+int sleepTimerMinutes() { return s_sleepTimerMinutes; }
+
+uint32_t sleepTimerRemainingSec() {
+  if (s_sleepTimerDeadlineMs == 0 || s_sleepTimerMinutes == 0) return 0;
+  const int32_t remMs = static_cast<int32_t>(s_sleepTimerDeadlineMs - millis());
+  return remMs > 0 ? static_cast<uint32_t>((remMs + 999) / 1000) : 0;
+}
+
+namespace {
+void checkSleepTimerDue() {
+  if (s_sleepTimerDeadlineMs == 0) return;
+  if (static_cast<int32_t>(millis() - s_sleepTimerDeadlineMs) >= 0) {
+    s_sleepTimerDeadlineMs = 0;
+    s_sleepTimerMinutes = 0;
+    // Only pause when currently playing: togglePlayPause() is never used as a resume.
+    if (snapshot().state == PlayState::Playing) togglePlayPause();
+  }
+}
+}  // namespace
+}  // namespace miplay
+
 #if defined(ESP_PLATFORM)
 
 #include <Arduino.h>
@@ -231,6 +266,7 @@ bool start() {
 }
 
 void stop() {
+  setSleepTimerMinutes(0);
   if (!shared::running.load()) return;
   shared::running.store(false, std::memory_order_release);
   net::stop();
@@ -260,6 +296,7 @@ bool isPlaying() {
 }
 
 void loop() {
+  checkSleepTimerDue();
   if (!shared::running.load(std::memory_order_acquire)) return;
 
   const uint32_t now = millis();
@@ -334,22 +371,27 @@ void prevTrack() {
   net::sendReceiverControl("prev", 0);
 }
 
-void adjustVolume(const int delta) {
-  uint32_t next = 50;
-  shared::lockState();
-  const int cur = static_cast<int>(shared::snap.volume);
-  int v = cur + delta;
+void setVolume(int percent) {
+  int v = percent;
   if (v < 0) v = 0;
   if (v > 100) v = 100;
-  shared::snap.volume = static_cast<uint32_t>(v);
-  next = static_cast<uint32_t>(v);
+  const uint32_t next = static_cast<uint32_t>(v);
+  shared::lockState();
+  shared::snap.volume = next;
   shared::unlockState();
 
   shared::saveVolumePref(next);
 #if CROSSPOINT_CAP_SOUND_FEEDBACK
   HalAudioOutput::setVolume(static_cast<uint8_t>(next));
 #endif
-  net::sendReceiverControl("volume", next);
+  if (running()) net::sendReceiverControl("volume", next);
+}
+
+void adjustVolume(const int delta) {
+  shared::lockState();
+  const int cur = static_cast<int>(shared::snap.volume);
+  shared::unlockState();
+  setVolume(cur + delta);
 }
 
 
@@ -398,6 +440,7 @@ bool start() {
 }
 
 void stop() {
+  setSleepTimerMinutes(0);
   s_demoRunning = false;
   s_demo.running = false;
   s_demo.connected = false;
@@ -408,6 +451,7 @@ bool running() { return s_demoRunning; }
 bool isPlaying() { return s_demoRunning && s_demo.state == PlayState::Playing; }
 
 void loop() {
+  checkSleepTimerDue();
   if (!s_demoRunning) return;
   const uint32_t now = millis();
   if (s_lastTick != 0 && s_demo.state == PlayState::Playing) {
@@ -439,6 +483,13 @@ void nextTrack() {
 }
 
 void prevTrack() { nextTrack(); }
+
+void setVolume(int percent) {
+  int v = percent;
+  if (v < 0) v = 0;
+  if (v > 100) v = 100;
+  s_demo.volume = static_cast<uint32_t>(v);
+}
 
 void adjustVolume(const int delta) {
   int v = static_cast<int>(s_demo.volume) + delta;

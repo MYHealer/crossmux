@@ -51,5 +51,14 @@ void togglePlayPause();
 void nextTrack();
 void prevTrack();
 void adjustVolume(int delta);
+void setVolume(int percent);
+
+// Music sleep timer. Checked inside miplay::loop() on the main task (works while
+// listening in the background of the reader). On expiry it pauses playback (if
+// playing) so miplay::isPlaying() drops and normal auto deep-sleep can resume.
+// RAM-only state (never persisted to flash).
+void setSleepTimerMinutes(int minutes);
+int sleepTimerMinutes();            // configured duration (0 = off)
+uint32_t sleepTimerRemainingSec();  // remaining seconds rounded up (0 = off/expired)
 
 }  // namespace miplay

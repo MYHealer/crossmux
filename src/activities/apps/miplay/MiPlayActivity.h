@@ -54,6 +54,9 @@ class MiPlayActivity final : public Activity {
   bool lastAirkanLinked_ = false;
   bool lastWifiConnected_ = false;
   bool lastWifiConnecting_ = false;
+  uint32_t lastTimerBucket_ = UINT32_MAX;
+  bool cleanRefreshPending_ = true;     // first paint cleans the Apps screen underneath
+  uint8_t fastRefreshesSinceClean_ = 0; // KOReader/ReaderRefresh-style periodic ghost cleanup
   StrId noticeStrId_ = StrId::STR_NONE_OPT;
 
   Rect coverRect_ = Rect(0, 0, 0, 0);
@@ -64,6 +67,7 @@ class MiPlayActivity final : public Activity {
   Rect volPlusRect_ = Rect(0, 0, 0, 0);
   Rect miplayToggleRect_ = Rect(0, 0, 0, 0);
   Rect airkanToggleRect_ = Rect(0, 0, 0, 0);
+  Rect timerToggleRect_ = Rect(0, 0, 0, 0);
 };
 
 #endif  // CROSSMUX_CAP_MIPLAY

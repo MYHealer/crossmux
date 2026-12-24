@@ -31,7 +31,13 @@ class EpubReaderMenuActivity final : public UiListActivity {
     SYNC,
     DELETE_CACHE,
     DICTIONARY,
-    IMAGE_SCALING  // Legacy action ID; image scaling remains in Settings.
+    IMAGE_SCALING,  // Legacy action ID; image scaling remains in Settings.
+    // Appended at the end so persisted/int-cast MenuResult IDs never shift.
+    MIPLAY_PLAY_PAUSE,
+    MIPLAY_PREV_TRACK,
+    MIPLAY_NEXT_TRACK,
+    MIPLAY_VOLUME,
+    MIPLAY_SLEEP_TIMER
   };
 
   struct MenuItem {
@@ -59,7 +65,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // fixed-capacity array avoids any heap allocation for the row list. Labels
   // are set once in the constructor (buildMenuRowItems()); buildScreen()
   // only refreshes rows whose values reflect live state.
-  static constexpr size_t MAX_MENU_ITEMS = 19;
+  static constexpr size_t MAX_MENU_ITEMS = 25;
   freeink::ui::ListItem menuRowItems[MAX_MENU_ITEMS]{};
   void buildMenuRowItems();
 
@@ -87,6 +93,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   const std::vector<StrId> orientationLabels = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_INVERTED,
                                                 StrId::STR_LANDSCAPE_CCW};
   const std::vector<const char*> pageTurnLabels = {I18N.get(StrId::STR_STATE_OFF), "1", "3", "6", "12"};
+  char volumeValueBuf_[16] = {};
   int currentPage = 0;
   int totalPages = 0;
   int bookProgressPercent = 0;

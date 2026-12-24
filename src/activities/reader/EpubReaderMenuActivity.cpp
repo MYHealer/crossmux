@@ -16,6 +16,11 @@
 #include "util/PluginEvents.h"
 #include "util/SlideSwitch.h"
 
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#include <MiPlayTimerUi.h>
+#endif
+
 namespace fui = freeink::ui;
 
 EpubReaderMenuActivity::EpubReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -107,6 +112,18 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   }
   items.push_back({MenuAction::DELETE_CACHE, StrId::STR_DELETE_CACHE});
   items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  // PocketBook/Boox style read-and-listen: only offer music rows when the MiPlay
+  // receiver is actually running in the background (playing or paused), so pure
+  // reading sessions are not cluttered with inactive controls.
+  if (miplay::running()) {
+    items.push_back({MenuAction::MIPLAY_PLAY_PAUSE, StrId::STR_MIPLAY_PLAYPAUSE});
+    items.push_back({MenuAction::MIPLAY_PREV_TRACK, StrId::STR_MIPLAY_PREV});
+    items.push_back({MenuAction::MIPLAY_NEXT_TRACK, StrId::STR_MIPLAY_NEXT});
+    items.push_back({MenuAction::MIPLAY_VOLUME, StrId::STR_MIPLAY_VOLUME});
+    items.push_back({MenuAction::MIPLAY_SLEEP_TIMER, StrId::STR_MIPLAY_TIMER});
+  }
+#endif
 }
 
 void EpubReaderMenuActivity::toggleBluetooth() {
@@ -189,6 +206,42 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
     return;
   }
 
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  if (selectedAction == MenuAction::MIPLAY_PLAY_PAUSE) {
+    miplay::togglePlayPause();
+    requestUpdate();
+    return;
+  }
+  if (selectedAction == MenuAction::MIPLAY_PREV_TRACK) {
+    miplay::prevTrack();
+    requestUpdate();
+    return;
+  }
+  if (selectedAction == MenuAction::MIPLAY_NEXT_TRACK) {
+    miplay::nextTrack();
+    requestUpdate();
+    return;
+  }
+  if (selectedAction == MenuAction::MIPLAY_VOLUME) {
+    optionPopup.show(StrId::STR_MIPLAY_VOLUME, miplay::volumeOptionLabels(), miplay::volumeChoiceIndex(),
+                     [this](int idx) {
+                       miplay::setVolume(miplay::kVolumeChoices[idx]);
+                       requestUpdate();
+                     });
+    requestUpdate();
+    return;
+  }
+  if (selectedAction == MenuAction::MIPLAY_SLEEP_TIMER) {
+    optionPopup.show(StrId::STR_MIPLAY_TIMER, miplay::sleepTimerOptionIds(), miplay::kSleepTimerChoiceCount,
+                     miplay::sleepTimerChoiceIndex(), [this](int idx) {
+                       miplay::setSleepTimerMinutes(miplay::kSleepTimerChoices[idx]);
+                       requestUpdate();
+                     });
+    requestUpdate();
+    return;
+  }
+#endif
+
   setResult(MenuResult{static_cast<int>(selectedAction), pendingOrientation,
                        static_cast<uint8_t>(selectedPageTurnOption == 0
                                                 ? 0
@@ -250,6 +303,16 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
     } else if (action == MenuAction::FRONTLIGHT) {
       GUI.setCheckboxRow(menuRowItems[i], Frontlight.isOn());
     }
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    else if (action == MenuAction::MIPLAY_PLAY_PAUSE) {
+      menuRowItems[i].value = miplay::playStateValueStr();
+    } else if (action == MenuAction::MIPLAY_VOLUME) {
+      snprintf(volumeValueBuf_, sizeof(volumeValueBuf_), "%u%%", static_cast<unsigned>(miplay::snapshot().volume));
+      menuRowItems[i].value = volumeValueBuf_;
+    } else if (action == MenuAction::MIPLAY_SLEEP_TIMER) {
+      menuRowItems[i].value = miplay::sleepTimerValueStr();
+    }
+#endif
   }
 
   fui::ListProps props;

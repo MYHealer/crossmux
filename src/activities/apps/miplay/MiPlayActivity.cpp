@@ -11,6 +11,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <MiPlay.h>
+#include <MiPlayTimerUi.h>
 #include <WiFi.h>
 
 #include <algorithm>
@@ -154,6 +155,9 @@ void MiPlayActivity::onEnter() {
   lastAttemptedCoverRev_ = UINT32_MAX;
   lastCoverDoneSeen_ = 0;
   lastTitle_[0] = '\0';
+  cleanRefreshPending_ = true;
+  fastRefreshesSinceClean_ = 0;
+  lastTimerBucket_ = UINT32_MAX;
   lastArtist_[0] = '\0';
   lastCoverUrl_[0] = '\0';
   lastState_ = -1;
@@ -376,6 +380,9 @@ void MiPlayActivity::loop() {
     } else if (hitRect(airkanToggleRect_, tx, ty)) {
       toggleAirkan();
       dirty = true;
+    } else if (hitRect(timerToggleRect_, tx, ty)) {
+      miplay::setSleepTimerMinutes(miplay::nextSleepTimerMinutes());
+      dirty = true;
     } else if (hitRect(coverRect_, tx, ty)) {
       // Tap cover retries a failed/missed cover fetch (static redraw only).
       lastAttemptedCoverRev_ = UINT32_MAX;
@@ -400,17 +407,24 @@ void MiPlayActivity::loop() {
   const bool coverUpdated = (coverDone != lastCoverDoneSeen_);
 
   const uint64_t posBucket = snap.positionMs / 5000ULL;
+  const uint32_t timerBucket = miplay::sleepTimerDisplayBucket();
+  const bool trackOrCoverChanged = strcmp(lastTitle_, snap.title) != 0 || strcmp(lastCoverUrl_, snap.coverUrl) != 0;
   const bool stateChanged =
-      strcmp(lastTitle_, snap.title) != 0 || strcmp(lastArtist_, snap.artist) != 0 ||
-      strcmp(lastCoverUrl_, snap.coverUrl) != 0 || lastState_ != static_cast<int>(snap.state) ||
+      trackOrCoverChanged || strcmp(lastArtist_, snap.artist) != 0 ||
+      lastState_ != static_cast<int>(snap.state) ||
       lastVolume_ != static_cast<int>(snap.volume) || lastPosBucket_ != posBucket || lastRunning_ != snap.running ||
       lastConnected_ != snap.connected || lastAirkanRunning_ != akRunning || lastAirkanLinked_ != akLinked ||
-      lastWifiConnected_ != snap.wifiConnected || lastWifiConnecting_ != wifiConnecting_ || lastState_ < 0;
+      lastWifiConnected_ != snap.wifiConnected || lastWifiConnecting_ != wifiConnecting_ ||
+      timerBucket != lastTimerBucket_ || lastState_ < 0;
 
   if (dirty || stateChanged || coverUpdated) {
     const uint32_t now = millis();
-    if (dirty || coverUpdated || lastRenderMs_ == 0 || now - lastRenderMs_ >= kEinkMinRefreshIntervalMs) {
+    if (dirty || coverUpdated || trackOrCoverChanged || lastRenderMs_ == 0 ||
+        now - lastRenderMs_ >= kEinkMinRefreshIntervalMs) {
       lastRenderMs_ = now;
+      // New track cover or fresh playback start gets a ghost-cleaning HALF waveform.
+      if (trackOrCoverChanged || coverUpdated || (snap.running && !lastRunning_)) cleanRefreshPending_ = true;
+      lastTimerBucket_ = timerBucket;
       snprintf(lastTitle_, sizeof(lastTitle_), "%s", snap.title);
       snprintf(lastArtist_, sizeof(lastArtist_), "%s", snap.artist);
       snprintf(lastCoverUrl_, sizeof(lastCoverUrl_), "%s", snap.coverUrl);
@@ -638,31 +652,44 @@ void MiPlayActivity::render(RenderLock&&) {
   renderer.drawText(UI_12_FONT_ID, vBarX + vBarW + 8, volMinusRect_.y + (btnS - lineH12) / 2, volBuf);
   y += volumeH + 8;
 
-  // Bottom row: MiPlay receiver toggle + AirKan toggle (both touchable).
-  const int halfW = (contentW - 10) / 2;
-  miplayToggleRect_ = Rect(contentX, y, halfW, toggleH);
-  airkanToggleRect_ = Rect(contentX + halfW + 10, y, halfW, toggleH);
+  // Bottom row: MiPlay receiver + AirKan + music sleep timer (3 equal touch buttons).
+  const int thirdW = (contentW - 20) / 3;
+  miplayToggleRect_ = Rect(contentX, y, thirdW, toggleH);
+  airkanToggleRect_ = Rect(contentX + thirdW + 10, y, thirdW, toggleH);
+  timerToggleRect_ = Rect(contentX + (thirdW + 10) * 2, y, contentW - (thirdW + 10) * 2, toggleH);
 
   char mpBtn[64];
   snprintf(mpBtn, sizeof(mpBtn), "MiPlay: %s", miplay::running() ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF));
   char akBtn[64];
   snprintf(akBtn, sizeof(akBtn), "AirKan: %s", akRunning ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF));
+  char tmBtn[64];
+  miplay::formatSleepTimerCompact(tmBtn, sizeof(tmBtn));
 
-  renderer.drawRect(miplayToggleRect_.x, miplayToggleRect_.y, miplayToggleRect_.width, miplayToggleRect_.height, 2, true);
-  renderer.drawRect(airkanToggleRect_.x, airkanToggleRect_.y, airkanToggleRect_.width, airkanToggleRect_.height, 2, true);
-  if (miplay::running()) {
-    renderer.fillRect(miplayToggleRect_.x, miplayToggleRect_.y, 4, miplayToggleRect_.height, true);
+  const Rect btns[3] = {miplayToggleRect_, airkanToggleRect_, timerToggleRect_};
+  const char* labels3[3] = {mpBtn, akBtn, tmBtn};
+  const bool on3[3] = {miplay::running(), akRunning, miplay::sleepTimerDisplayBucket() != 0};
+  for (int i = 0; i < 3; ++i) {
+    renderer.drawRect(btns[i].x, btns[i].y, btns[i].width, btns[i].height, 2, true);
+    if (on3[i]) renderer.fillRect(btns[i].x, btns[i].y, 4, btns[i].height, true);
+    renderer.drawText(UI_12_FONT_ID, btns[i].x + 10, btns[i].y + (toggleH - lineH12) / 2, labels3[i]);
   }
-  if (akRunning) {
-    renderer.fillRect(airkanToggleRect_.x, airkanToggleRect_.y, 4, airkanToggleRect_.height, true);
-  }
-  renderer.drawText(UI_12_FONT_ID, miplayToggleRect_.x + 12, miplayToggleRect_.y + (toggleH - lineH12) / 2, mpBtn);
-  renderer.drawText(UI_12_FONT_ID, airkanToggleRect_.x + 12, airkanToggleRect_.y + (toggleH - lineH12) / 2, akBtn);
 
   // Bottom hints: Back returns to Apps while music keeps playing in background.
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_MIPLAY_PLAYPAUSE), tr(STR_MIPLAY_PREV), tr(STR_MIPLAY_NEXT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  // Borrowed from KOReader's UIManager and CrossMux's own ReaderRefresh.h:
+  // FAST_REFRESH for small deltas (progress/volume), HALF_REFRESH cleaning
+  // waveform on cover/track changes and promoted every ~12 fast refreshes to
+  // prevent residual buildup -- never any per-frame or animated redraws.
+  const bool doClean = cleanRefreshPending_ || fastRefreshesSinceClean_ >= 11;
+  cleanRefreshPending_ = false;
+  if (doClean) {
+    fastRefreshesSinceClean_ = 0;
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  } else {
+    ++fastRefreshesSinceClean_;
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
 }
 
 #endif  // CROSSMUX_CAP_MIPLAY
