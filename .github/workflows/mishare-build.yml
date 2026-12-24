@@ -70,7 +70,9 @@ jobs:
       - name: Launch simulator and capture screenshot
         run: |
           set -e
-          CROSSPOINT_SIM_INPUT_SCRIPT="6000:SHOT:/tmp/sim-home.bmp;8000:QUIT" \
+          SDL_RENDER_DRIVER=software \
+          CROSSPOINT_SIM_SCREEN_TEXT=1 \
+          CROSSPOINT_SIM_INPUT_SCRIPT="1200:CONFIRM;4500:SHOT:/tmp/sim-home.bmp;6500:QUIT" \
           CROSSPOINT_SIM_WAIT_TIMEOUT_MS=30000 \
           timeout 120 xvfb-run -a .pio/build/simulator_mishare/program
           convert /tmp/sim-home.bmp /tmp/sim-home.png
