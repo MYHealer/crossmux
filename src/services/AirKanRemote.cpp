@@ -12,6 +12,9 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
+#ifndef AIRKAN_PORT_ESP32
+#define AIRKAN_PORT_ESP32 1
+#endif
 #include <airkan.h>
 #include <cstdio>
 #include <cstdlib>

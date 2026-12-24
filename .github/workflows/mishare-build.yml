@@ -72,7 +72,7 @@ jobs:
           set -e
           SDL_RENDER_DRIVER=software \
           CROSSPOINT_SIM_SCREEN_TEXT=1 \
-          CROSSPOINT_SIM_INPUT_SCRIPT="1500:SHOT:/tmp/sim-home.bmp;3500:TAP:240,44;6500:SHOT:/tmp/sim-apps.bmp;7500:TAP:240,195;12000:SHOT:/tmp/sim-miplay.bmp;13000:QUIT" \
+          CROSSPOINT_SIM_INPUT_SCRIPT="1200:SHOT:/tmp/sim-lang.bmp;2200:CONFIRM;4500:SHOT:/tmp/sim-home.bmp;6000:TAP:240,44;8500:SHOT:/tmp/sim-apps.bmp;9500:DOWN;10500:CONFIRM;14000:SHOT:/tmp/sim-miplay.bmp;15000:QUIT" \
           CROSSPOINT_SIM_WAIT_TIMEOUT_MS=30000 \
           timeout 150 xvfb-run -a .pio/build/simulator_mishare/program
           for f in /tmp/sim-*.bmp; do convert "$f" "${f%.bmp}.png"; done
