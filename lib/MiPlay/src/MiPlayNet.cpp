@@ -39,6 +39,7 @@
 #include <mbedtls/md.h>
 
 #include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 
@@ -1953,6 +1954,35 @@ void taskDoneAndDelete() {
   vTaskDelete(nullptr);
 }
 
+// Asynchronous reverse-control queue: keeps blocking TCP/encrypted sends off the
+// UI main thread so prev/next/play-pause buttons react on screen immediately.
+struct CtrlCommand {
+  char action[12];
+  uint64_t value;
+};
+QueueHandle_t s_ctrlQueue = nullptr;
+
+void ctrlTaskBody() {
+  while (shared::running.load(std::memory_order_acquire)) {
+    CtrlCommand cmd{};
+    if (xQueueReceive(s_ctrlQueue, &cmd, pdMS_TO_TICKS(200)) != pdTRUE) continue;
+    // Coalesce consecutive queued volume updates so volume bursts never lag.
+    if (strcmp(cmd.action, "volume") == 0) {
+      CtrlCommand peek{};
+      while (xQueuePeek(s_ctrlQueue, &peek, 0) == pdTRUE && strcmp(peek.action, "volume") == 0) {
+        xQueueReceive(s_ctrlQueue, &cmd, 0);
+      }
+    }
+    if (!shared::running.load(std::memory_order_acquire)) break;
+    sendReceiverControl(cmd.action, cmd.value);
+  }
+}
+
+void ctrlTaskEntry(void*) {
+  ctrlTaskBody();
+  taskDoneAndDelete();
+}
+
 void lanTaskEntry(void* arg) {
   (void)arg;
   lanTaskBody();
@@ -3325,6 +3355,11 @@ bool start() {
   }
   spawnTask(lanTaskEntry, "miplay_lan", 8192, nullptr, 3, 0);
   spawnTask(mdnsAnnounceTaskEntry, "mdns_ann", 6144, nullptr, 3, 0);
+  if (!s_ctrlQueue) s_ctrlQueue = xQueueCreate(16, sizeof(CtrlCommand));
+  if (s_ctrlQueue) {
+    xQueueReset(s_ctrlQueue);
+    spawnTask(ctrlTaskEntry, "miplay_ctrl", 6144, nullptr, 5, 1);
+  }
 
   s_netStarted = true;
   LOG_INF(TAG, "MiPlay net stack started (TCP 8899 + mDNS + UDP 5355)");
@@ -3333,6 +3368,7 @@ bool start() {
 
 void stop() {
   shared::running.store(false, std::memory_order_release);
+  if (s_ctrlQueue) xQueueReset(s_ctrlQueue);
   s_mediaGen.fetch_add(1, std::memory_order_acq_rel);
   s_mediaRestartPending.store(false, std::memory_order_release);
   audioPaused.store(false, std::memory_order_release);
@@ -3427,6 +3463,15 @@ bool sendReceiverControl(const char* action, uint64_t value) {
   if (target) ret = sendEncryptedLocked(target, kCmdNotify, nextNotifySeqLocked(target), body, static_cast<uint32_t>(o));
   xSemaphoreGive(s_sendMutex);
   return ret > 0;
+}
+
+void enqueueReceiverControl(const char* action, const uint64_t value) {
+  if (!action || !shared::running.load() || !s_ctrlQueue || !s_netStarted) return;
+  CtrlCommand cmd{};
+  snprintf(cmd.action, sizeof(cmd.action), "%s", action);
+  cmd.value = value;
+  // Non-blocking: never stall the UI main loop on network send or mutex.
+  xQueueSend(s_ctrlQueue, &cmd, 0);
 }
 
 }  // namespace miplay::net

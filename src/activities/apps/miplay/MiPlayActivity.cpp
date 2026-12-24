@@ -12,7 +12,6 @@
 #include <Memory.h>
 #include <MiPlay.h>
 #include <MiPlayTimerUi.h>
-#include "MiPlayHalftone.h"
 #include <WiFi.h>
 
 #include <algorithm>
@@ -20,9 +19,13 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
+#include "MiPlayHalftone.h"
+#include "MiPlayUiEvents.h"
 #include "NetworkStartup.h"
 #include "WifiCredentialStore.h"
+#include "activities/ActivityManager.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -72,12 +75,27 @@ void drawFilledDisc(const GfxRenderer& renderer, const int cx, const int cy, con
   renderer.drawArc(r, cx, cy, -1, -1, r, state);
 }
 
+// dir = -1 left-pointing triangle (tip at tipX), +1 right-pointing triangle.
+void drawTriangle(const GfxRenderer& renderer, const int tipX, const int cy, const int halfH, const int dir,
+                  const bool state) {
+  const int baseHalf = static_cast<int>(halfH * 1.15);
+  for (int dy = -halfH; dy <= halfH; ++dy) {
+    const int len = baseHalf - std::abs(dy);
+    if (len <= 0) continue;
+    if (dir < 0) {
+      renderer.fillRect(tipX, cy + dy, len, 1, state);
+    } else {
+      renderer.fillRect(tipX - len + 1, cy + dy, len, 1, state);
+    }
+  }
+}
+
 #if defined(ESP_PLATFORM)
 constexpr char kCoverDir[] = "/.crosspoint/miplay";
 constexpr char kCoverRawPath[] = "/.crosspoint/miplay/cover.src";
 constexpr char kCoverPartBmpPath[] = "/.crosspoint/miplay/cover.bmp.part";
 constexpr char kCoverBmpPath[] = "/.crosspoint/miplay/cover.v2.bmp";
-constexpr int kCoverPixelSize = 220;
+constexpr int kCoverPixelSize = 256;
 
 std::atomic<bool> s_coverBusy{false};
 std::atomic<uint32_t> s_coverDoneCounter{0};
@@ -156,20 +174,21 @@ void MiPlayActivity::onEnter() {
   lastAttemptedCoverRev_ = UINT32_MAX;
   lastCoverDoneSeen_ = 0;
   lastTitle_[0] = '\0';
-  cleanRefreshPending_ = true;
-  fastRefreshesSinceClean_ = 0;
-  lastTimerBucket_ = UINT32_MAX;
   lastArtist_[0] = '\0';
   lastCoverUrl_[0] = '\0';
   lastState_ = -1;
+  cleanRefreshPending_ = true;
+  fastRefreshesSinceClean_ = 0;
+  lastTimerBucket_ = UINT32_MAX;
 
-  // Open MiPlay like a radio app: start listening right away.
+  // Start receiver if needed; if auto-opened by an active cast it is already running
+  // and beginStartMiPlay() leaves playback untouched.
   beginStartMiPlay();
   requestUpdate();
 }
 
 void MiPlayActivity::onExit() {
-  // Music and AirKan deliberately keep running in the background.
+  // Music keeps playing in background; caller pops stack back to previous page.
   wifiConnecting_ = false;
   Activity::onExit();
 }
@@ -269,6 +288,62 @@ void MiPlayActivity::onWifiResult(const ActivityResult& result) {
   requestUpdate();
 }
 
+void MiPlayActivity::closePlayerToPrevious() {
+  // Pop back to the exact activity underneath on the stack (the reader keeps its
+  // in-memory position); suppress forced re-open for the remainder of this cast.
+  miplay_ui::suppressAutoOpenFlag() = true;
+  miplay_ui::autoPushedFlag() = false;
+  activityManager.popActivity();
+}
+
+void MiPlayActivity::toggleAirkan() {
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::setEnabled(!airkan_remote::running(), &renderer);
+#endif
+  requestUpdate();
+}
+
+void MiPlayActivity::toggleMiPlayReceiver() {
+  if (miplay::running()) {
+    miplay::stop();
+    wifiConnecting_ = false;
+    noticeStrId_ = StrId::STR_NONE_OPT;
+  } else {
+    beginStartMiPlay();
+  }
+  requestUpdate();
+}
+
+void MiPlayActivity::openTimerPopup() {
+  optionPopup.show(StrId::STR_MIPLAY_SLEEP_TIMER, miplay::sleepTimerOptionIds(), miplay::kSleepTimerChoiceCount,
+                   miplay::sleepTimerChoiceIndex(), [this](int idx) {
+                     miplay::setSleepTimerMinutes(miplay::kSleepTimerChoices[idx]);
+                     requestUpdate();
+                   });
+  requestUpdate();
+}
+
+void MiPlayActivity::openSettingsPopup() {
+  std::vector<std::string> items;
+  items.reserve(2);
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  const bool akOn = airkan_remote::running();
+#else
+  const bool akOn = false;
+#endif
+  items.push_back(std::string(tr(STR_MIPLAY_RECEIVER)) + "：" + (miplay::running() ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF)));
+  items.push_back(std::string(tr(STR_MIPLAY_AIRKAN)) + "：" + (akOn ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF)));
+  optionPopup.show(StrId::STR_MIPLAY_SETTINGS, items, 0, [this](int idx) {
+    if (idx == 0) {
+      toggleMiPlayReceiver();
+    } else if (idx == 1) {
+      toggleAirkan();
+    }
+    requestUpdate();
+  });
+  requestUpdate();
+}
+
 void MiPlayActivity::triggerCoverFetch(const uint32_t coverRev, const char* url) {
 #if defined(ESP_PLATFORM)
   if (!url || strncmp(url, "http", 4) != 0 || WiFi.status() != WL_CONNECTED) return;
@@ -289,9 +364,30 @@ void MiPlayActivity::triggerCoverFetch(const uint32_t coverRev, const char* url)
 void MiPlayActivity::loop() {
   using Button = MappedInputManager::Button;
 
+  // Modal OptionPopup owns all input while open.
+  if (optionPopup.isActive()) {
+    optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+    if (!optionPopup.isActive()) {
+      cleanRefreshPending_ = true;
+      requestUpdate();
+    }
+    return;
+  }
+
+  // Remote-triggered UI actions (AirKan MENU -> timer popup, POWER -> back to book).
+  if (miplay_ui::requestClosePlayerFlag()) {
+    miplay_ui::requestClosePlayerFlag() = false;
+    closePlayerToPrevious();
+    return;
+  }
+  if (miplay_ui::requestTimerPopupFlag()) {
+    miplay_ui::requestTimerPopupFlag() = false;
+    openTimerPopup();
+    return;
+  }
+
   if (mappedInput.wasReleased(Button::Back)) {
-    // Return to Apps without stopping music; miplay::isPlaying() keeps deep sleep blocked.
-    activityManager.goToApps();
+    closePlayerToPrevious();
     return;
   }
 
@@ -317,54 +413,34 @@ void MiPlayActivity::loop() {
   }
 
   bool dirty = false;
-  const auto toggleAirkan = [this]() {
-#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
-    airkan_remote::setEnabled(!airkan_remote::running(), &renderer);
-#endif
-  };
 
-  // Button-only shortcuts (the WAVESHARE_EPAPER_397 profile sets NO_TOUCH, so
-  // touch callbacks never fire on hardware or simulator; touch chips below are
-  // a bonus on touch builds). wasLongPressed suppresses the matching release.
+  // Physical controls: Confirm = play/pause, Left/Right = prev/next track,
+  // Up/Down = volume +/- (only logical Up/Down, never OR with Page* aliases).
+  // Long Confirm opens Sleep Timer picker; long Down opens Playback settings.
   if (mappedInput.wasLongPressed(Button::Confirm, 700)) {
-    miplay::setSleepTimerMinutes(miplay::nextSleepTimerMinutes());
-    dirty = true;
-  }
-  if (mappedInput.wasLongPressed(Button::Up, 700)) {
-    toggleAirkan();
-    dirty = true;
+    openTimerPopup();
+    return;
   }
   if (mappedInput.wasLongPressed(Button::Down, 700)) {
-    if (miplay::running()) {
-      miplay::stop();
-      wifiConnecting_ = false;
-      noticeStrId_ = StrId::STR_NONE_OPT;
-    } else {
-      beginStartMiPlay();
-    }
-    dirty = true;
+    openSettingsPopup();
+    return;
   }
 
   if (mappedInput.wasReleased(Button::Confirm)) {
-    if (!miplay::running()) {
-      beginStartMiPlay();
-    } else {
-      miplay::togglePlayPause();
-    }
+    if (!miplay::running()) beginStartMiPlay();
+    else miplay::togglePlayPause();
     dirty = true;
   }
   if (mappedInput.wasReleased(Button::Left)) {
     miplay::prevTrack();
     dirty = true;
+    cleanRefreshPending_ = true;
   }
   if (mappedInput.wasReleased(Button::Right)) {
     miplay::nextTrack();
     dirty = true;
+    cleanRefreshPending_ = true;
   }
-  // Use ONLY logical Up/Down here: under default sideButtonLayout=PREV_NEXT,
-  // physical BTN_UP maps to both logical Up and logical PageBack (and BTN_DOWN
-  // maps to both Down and PageForward), so OR-ing Page* would apply +5 and -5
-  // on the same press and cancel volume changes to zero.
   if (mappedInput.wasReleased(Button::Up)) {
     miplay::adjustVolume(5);
     dirty = true;
@@ -379,40 +455,29 @@ void MiPlayActivity::loop() {
     if (hitRect(prevRect_, tx, ty)) {
       miplay::prevTrack();
       dirty = true;
+      cleanRefreshPending_ = true;
     } else if (hitRect(playRect_, tx, ty)) {
-      if (!miplay::running()) {
-        beginStartMiPlay();
-      } else {
-        miplay::togglePlayPause();
-      }
+      if (!miplay::running()) beginStartMiPlay();
+      else miplay::togglePlayPause();
       dirty = true;
     } else if (hitRect(nextRect_, tx, ty)) {
       miplay::nextTrack();
       dirty = true;
+      cleanRefreshPending_ = true;
     } else if (hitRect(volMinusRect_, tx, ty)) {
       miplay::adjustVolume(-5);
       dirty = true;
     } else if (hitRect(volPlusRect_, tx, ty)) {
       miplay::adjustVolume(5);
       dirty = true;
-    } else if (hitRect(miplayToggleRect_, tx, ty)) {
-      if (miplay::running()) {
-        miplay::stop();
-        wifiConnecting_ = false;
-        noticeStrId_ = StrId::STR_NONE_OPT;
-      } else {
-        beginStartMiPlay();
-      }
-      dirty = true;
-    } else if (hitRect(airkanToggleRect_, tx, ty)) {
-      toggleAirkan();
-      dirty = true;
-    } else if (hitRect(timerToggleRect_, tx, ty)) {
-      miplay::setSleepTimerMinutes(miplay::nextSleepTimerMinutes());
-      dirty = true;
+    } else if (hitRect(timerRect_, tx, ty)) {
+      openTimerPopup();
+      return;
+    } else if (hitRect(settingsRect_, tx, ty)) {
+      openSettingsPopup();
+      return;
     } else if (hitRect(coverRect_, tx, ty)) {
-      // Tap cover retries a failed/missed cover fetch (static redraw only).
-      lastAttemptedCoverRev_ = UINT32_MAX;
+      lastAttemptedCoverRev_ = UINT32_MAX;  // tap cover retries missed cover fetch
       dirty = true;
     }
   }
@@ -421,7 +486,6 @@ void MiPlayActivity::loop() {
   const bool akRunning = airkan_remote::running();
   const bool akLinked = airkan_remote::connected();
 
-  // Album art download on worker thread when cover URL changes.
   if (snap.coverRev != lastAttemptedCoverRev_) {
     lastAttemptedCoverRev_ = snap.coverRev;
     if (snap.coverUrl[0] != '\0') triggerCoverFetch(snap.coverRev, snap.coverUrl);
@@ -437,19 +501,17 @@ void MiPlayActivity::loop() {
   const uint32_t timerBucket = miplay::sleepTimerDisplayBucket();
   const bool trackOrCoverChanged = strcmp(lastTitle_, snap.title) != 0 || strcmp(lastCoverUrl_, snap.coverUrl) != 0;
   const bool stateChanged =
-      trackOrCoverChanged || strcmp(lastArtist_, snap.artist) != 0 ||
-      lastState_ != static_cast<int>(snap.state) ||
+      trackOrCoverChanged || strcmp(lastArtist_, snap.artist) != 0 || lastState_ != static_cast<int>(snap.state) ||
       lastVolume_ != static_cast<int>(snap.volume) || lastPosBucket_ != posBucket || lastRunning_ != snap.running ||
-      lastConnected_ != snap.connected || lastAirkanRunning_ != akRunning || lastAirkanLinked_ != akLinked ||
-      lastWifiConnected_ != snap.wifiConnected || lastWifiConnecting_ != wifiConnecting_ ||
-      timerBucket != lastTimerBucket_ || lastState_ < 0;
+      lastConnected_ != snap.connected || lastMediaActive_ != snap.mediaActive ||
+      lastAirkanRunning_ != akRunning || lastAirkanLinked_ != akLinked || lastWifiConnected_ != snap.wifiConnected ||
+      lastWifiConnecting_ != wifiConnecting_ || timerBucket != lastTimerBucket_ || lastState_ < 0;
 
   if (dirty || stateChanged || coverUpdated) {
     const uint32_t now = millis();
     if (dirty || coverUpdated || trackOrCoverChanged || lastRenderMs_ == 0 ||
         now - lastRenderMs_ >= kEinkMinRefreshIntervalMs) {
       lastRenderMs_ = now;
-      // New track cover or fresh playback start gets a ghost-cleaning HALF waveform.
       if (trackOrCoverChanged || coverUpdated || (snap.running && !lastRunning_)) cleanRefreshPending_ = true;
       lastTimerBucket_ = timerBucket;
       snprintf(lastTitle_, sizeof(lastTitle_), "%s", snap.title);
@@ -462,6 +524,7 @@ void MiPlayActivity::loop() {
       lastPosBucket_ = posBucket;
       lastRunning_ = snap.running;
       lastConnected_ = snap.connected;
+      lastMediaActive_ = snap.mediaActive;
       lastAirkanRunning_ = akRunning;
       lastAirkanLinked_ = akLinked;
       lastWifiConnected_ = snap.wifiConnected;
@@ -471,23 +534,37 @@ void MiPlayActivity::loop() {
   }
 }
 
-void MiPlayActivity::drawPlayIcon(const Rect& box, const bool playing) const {
-  // Drawn inside a solid (black) button, so use white (state=false) ink.
-  const int cx = box.x + box.width / 2;
-  const int cy = box.y + box.height / 2;
-  if (playing) {
-    renderer.fillRect(cx - 14, cy - 16, 9, 32, false);
-    renderer.fillRect(cx + 5, cy - 16, 9, 32, false);
-  } else {
-    const int halfH = 17;
-    for (int dy = -halfH; dy <= halfH; ++dy) {
-      const int len = static_cast<int>((halfH - std::abs(dy)) * 1.4);
-      if (len > 0) renderer.fillRect(cx - 12, cy + dy, len, 1, false);
+void MiPlayActivity::drawTransportRow(const Rect& prevR, const Rect& playR, const Rect& nextR, const bool playing) const {
+  // Prev / Next: clean bordered square buttons with vector |◀ / ▶| icons.
+  for (int i = 0; i < 2; ++i) {
+    const Rect r = (i == 0) ? prevR : nextR;
+    renderer.drawRect(r.x, r.y, r.width, r.height, 2, true);
+    const int cx = r.x + r.width / 2;
+    const int cy = r.y + r.height / 2;
+    if (i == 0) {
+      // |◀  : bar on left, triangle tip pointing left
+      renderer.fillRect(cx - 17, cy - 13, 4, 26, true);
+      drawTriangle(renderer, cx - 9, cy, 13, -1, true);
+    } else {
+      // ▶|  : triangle tip pointing right, bar on right
+      drawTriangle(renderer, cx + 10, cy, 13, 1, true);
+      renderer.fillRect(cx + 13, cy - 13, 4, 26, true);
     }
+  }
+
+  // Play / Pause: large solid circle with white icon (state changes only on toggle).
+  const int cx = playR.x + playR.width / 2;
+  const int cy = playR.y + playR.height / 2;
+  drawFilledDisc(renderer, cx, cy, playR.width / 2, true);
+  if (playing) {
+    renderer.fillRect(cx - 13, cy - 14, 8, 28, false);
+    renderer.fillRect(cx + 5, cy - 14, 8, 28, false);
+  } else {
+    drawTriangle(renderer, cx + 13, cy, 15, 1, false);
   }
 }
 
-void MiPlayActivity::drawCoverArt(const Rect& box, const bool useBitmap, const miplay::PlayState state) const {
+void MiPlayActivity::drawCoverArt(const Rect& innerBox, const bool useBitmap) const {
   bool drawn = false;
 #if defined(ESP_PLATFORM)
   if (useBitmap && Storage.exists(kCoverBmpPath)) {
@@ -497,15 +574,12 @@ void MiPlayActivity::drawCoverArt(const Rect& box, const bool useBitmap, const m
       if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
         const int bw = bitmap.getWidth();
         const int bh = bitmap.getHeight();
-        const float scale = std::min({1.0f, static_cast<float>(box.width) / bw, static_cast<float>(box.height) / bh});
+        const float scale = std::min({1.0f, static_cast<float>(innerBox.width) / bw, static_cast<float>(innerBox.height) / bh});
         const int w = std::max(1, static_cast<int>(bw * scale));
         const int h = std::max(1, static_cast<int>(bh * scale));
-        const int drawX = box.x + (box.width - w) / 2;
-        const int drawY = box.y + (box.height - h) / 2;
+        const int drawX = innerBox.x + (innerBox.width - w) / 2;
+        const int drawY = innerBox.y + (innerBox.height - h) / 2;
 
-        // 2-bit Gray2 source -> black/white point stretch + 4x4 Bayer halftone on
-        // the plain 1-bit framebuffer. No gray-plane pass, so subsequent 5s
-        // progress FAST_REFRESH ticks never corrupt a differential baseline.
         uint8_t grayRow[512] = {};
         uint8_t fileRow[1024] = {};
         int cachedSrcY = -1;
@@ -521,9 +595,7 @@ void MiPlayActivity::drawCoverArt(const Rect& box, const bool useBitmap, const m
           }
           for (int rx = 0; rx < w; ++rx) {
             const uint8_t lum = grayRow[(rx * bw) / w];
-            if (miplay_halftone::isInk(rx, ry, lum)) {
-              renderer.drawPixel(drawX + rx, drawY + ry, true);
-            }
+            if (miplay_halftone::isInk(rx, ry, lum)) renderer.drawPixel(drawX + rx, drawY + ry, true);
           }
         }
         drawn = rowOk;
@@ -536,106 +608,104 @@ void MiPlayActivity::drawCoverArt(const Rect& box, const bool useBitmap, const m
 #endif
 
   if (!drawn) {
-    // Static vinyl record: NO rotation/animation (e-ink friendly).
-    const int cx = box.x + box.width / 2;
-    const int cy = box.y + box.height / 2;
-    const int rOuter = std::min(box.width, box.height) / 2 - 4;
+    // Clean matte vinyl emblem centered inside the framed cover (static, no animation).
+    const int cx = innerBox.x + innerBox.width / 2;
+    const int cy = innerBox.y + innerBox.height / 2;
+    const int rOuter = std::min(innerBox.width, innerBox.height) / 2 - 6;
     drawFilledDisc(renderer, cx, cy, rOuter, true);
-    for (int rr = rOuter - 10; rr > rOuter - 36; rr -= 9) {
+    for (int rr = rOuter - 12; rr > rOuter - 52; rr -= 10) {
       drawCircleRing(renderer, cx, cy, rr, 1, false);
     }
-    const int rLabel = std::max(20, rOuter / 3);
+    const int rLabel = std::max(24, rOuter * 34 / 100);
     drawFilledDisc(renderer, cx, cy, rLabel, false);
-    drawCircleRing(renderer, cx, cy, rLabel - 4, 1, true);
+    drawCircleRing(renderer, cx, cy, rLabel - 5, 1, true);
     drawFilledDisc(renderer, cx, cy, 6, true);
   }
-
-  // Static tonearm (citou): angle depends ONLY on Playing vs Paused/Stopped,
-  // never animated continuously.
-  const int px = box.x + box.width - 6;
-  const int py = box.y + 2;
-  const bool onRecord = (state == miplay::PlayState::Playing);
-  const int tx = onRecord ? (box.x + box.width * 68 / 100) : (box.x + box.width - 2);
-  const int ty = onRecord ? (box.y + box.height * 66 / 100) : (box.y + box.height * 42 / 100);
-  renderer.drawLine(px, py, tx, ty, 6, false);
-  renderer.drawLine(px, py, tx, ty, 3, true);
-  drawFilledDisc(renderer, px, py, 9, true);
-  drawFilledDisc(renderer, px, py, 4, false);
-  renderer.fillRect(tx - 4, ty - 5, 10, 12, true);
 }
 
 void MiPlayActivity::render(RenderLock&&) {
+  // Active OptionPopup draws itself over the retained framebuffer and presents.
+  if (optionPopup.processRender(renderer, mappedInput)) return;
+
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = UITheme::getInstance().getHeaderRect(renderer, true, false);
   const int contentX = safe.x + metrics.contentSidePadding;
   const int contentW = std::max(1, safe.width - metrics.contentSidePadding * 2);
   const int contentTop = header.y + header.height + metrics.verticalSpacing;
-  const int contentBottom = safe.y + safe.height;
-  const int contentH = std::max(1, contentBottom - contentTop);
+  const int areaBottom = safe.y + safe.height - 44;  // reserve footer button hints band
+  const int areaH = std::max(1, areaBottom - contentTop);
 
   const auto snap = miplay::snapshot();
   const bool akRunning = airkan_remote::running();
   const bool akLinked = airkan_remote::connected();
+  const bool playing = (snap.state == miplay::PlayState::Playing);
 
   renderer.clearScreen();
   GUI.drawHeader(renderer, header, tr(STR_MIPLAY_TITLE));
 
   const int lineH12 = renderer.getLineHeight(UI_12_FONT_ID);
   const int lineH18 = renderer.getLineHeight(NOTOSANS_18_FONT_ID);
+  const int gapBase = 11;
+  const int transportH = 74;
+  const int volumeH = 38;
+  const int subRowH = 36;
+  const bool hasNotice = (noticeStrId_ != StrId::STR_NONE_OPT);
+  const int noticeH = hasNotice ? (lineH12 + 14) : 0;
 
-  // Top status strip: MiPlay link state on left, AirKan state on right.
+  const int titleBlockH = lineH18 + 6 + lineH12;
+  const int progBlockH = 6 + 8 + lineH12;  // bar 6 + 8 gap + times
+  const int fixedH = lineH12 + noticeH + titleBlockH + progBlockH + transportH + volumeH + subRowH + 6 * gapBase;
+  const int coverAvail = std::max(100, areaH - fixedH);
+  const int coverSide = std::max(110, std::min({248, coverAvail, contentW}));
+  const int totalH = fixedH + coverSide;
+  int y = contentTop + std::max(0, (areaH - totalH) / 2);
+
+  // 1. Clean status strip: status dot + play state text on left; tiny AirKan status on right only when active.
+  const int statusCy = y + lineH12 / 2;
+  if (playing) drawFilledDisc(renderer, contentX + 5, statusCy, 4, true);
+  else drawCircleRing(renderer, contentX + 5, statusCy, 4, 1, true);
+
   std::string miplayStatus = tr(STR_MIPLAY_STATUS_OFF);
-  if (wifiConnecting_) {
-    miplayStatus = tr(STR_MIPLAY_WIFI_CONNECTING);
-  } else if (snap.running && snap.connected) {
-    // Show explicit playback state text on the status strip (not only the vector icon),
-    // so button/non-touch users can tell playing vs paused at a glance.
-    if (snap.state == miplay::PlayState::Playing) miplayStatus = std::string("MiPlay: ") + tr(STR_MIPLAY_PLAYING);
-    else if (snap.state == miplay::PlayState::Paused) miplayStatus = std::string("MiPlay: ") + tr(STR_MIPLAY_PAUSED);
-    else miplayStatus = std::string("MiPlay: ") + tr(STR_MIPLAY_STOPPED);
+  if (wifiConnecting_) miplayStatus = tr(STR_MIPLAY_WIFI_CONNECTING);
+  else if (snap.running && snap.connected) {
+    if (playing) miplayStatus = tr(STR_MIPLAY_PLAYING);
+    else if (snap.state == miplay::PlayState::Paused) miplayStatus = tr(STR_MIPLAY_PAUSED);
+    else miplayStatus = tr(STR_MIPLAY_STOPPED);
   } else if (snap.running) {
     miplayStatus = tr(STR_MIPLAY_STATUS_WAITING);
   }
+  const std::string miplayLine = renderer.truncatedText(UI_12_FONT_ID, miplayStatus.c_str(), contentW - 110);
+  renderer.drawText(UI_12_FONT_ID, contentX + 16, y, miplayLine.c_str());
 
-  const std::string miplayLine = renderer.truncatedText(UI_12_FONT_ID, miplayStatus.c_str(), contentW * 62 / 100);
-  renderer.drawText(UI_12_FONT_ID, contentX, contentTop, miplayLine.c_str());
-
-  const char* akState = akLinked ? tr(STR_MIPLAY_AIRKAN_LINKED) : (akRunning ? tr(STR_MIPLAY_AIRKAN_LISTENING) : tr(STR_MIPLAY_OFF));
-  const std::string akLine = std::string("AirKan: ") + akState;
-  const int akW = renderer.getTextWidth(UI_12_FONT_ID, akLine.c_str());
-  renderer.drawText(UI_12_FONT_ID, contentX + contentW - akW, contentTop, akLine.c_str());
-
-  const bool hasNotice = (noticeStrId_ != StrId::STR_NONE_OPT);
-  const int noticeBlockH = hasNotice ? (lineH12 + 18) : 0;
-
-  const int transportH = 58;
-  const int volumeH = 48;
-  const int toggleH = 44;
-  const int fixedBelowCover = 14 + lineH18 + 6 + lineH12 + 14 + 10 + 4 + lineH12 + 10 + transportH + 10 + volumeH + 8 + toggleH;
-  const int availableForCover = contentH - lineH12 - 8 - noticeBlockH - fixedBelowCover;
-  const int coverSide = std::max(110, std::min(196, availableForCover));
-  const int coverY = contentTop + lineH12 + 8 + noticeBlockH;
-  const Rect coverBox{contentX + (contentW - coverSide) / 2, coverY, coverSide, coverSide};
-  coverRect_ = coverBox;
+  if (akRunning) {
+    const std::string akLine = std::string("AirKan: ") + (akLinked ? tr(STR_MIPLAY_AIRKAN_LINKED) : tr(STR_MIPLAY_AIRKAN_LISTENING));
+    const int akW = renderer.getTextWidth(UI_12_FONT_ID, akLine.c_str());
+    renderer.drawText(UI_12_FONT_ID, contentX + contentW - akW, y, akLine.c_str());
+  }
+  y += lineH12 + gapBase;
 
   if (hasNotice) {
-    const int ny = contentTop + lineH12 + 4;
-    renderer.drawRect(contentX, ny, contentW, lineH12 + 10, 2, true);
-    renderer.drawText(UI_12_FONT_ID, contentX + 8, ny + 5,
+    const int boxH = lineH12 + 10;
+    renderer.drawRect(contentX, y, contentW, boxH, 1, true);
+    renderer.drawText(UI_12_FONT_ID, contentX + 8, y + 5,
                       renderer.truncatedText(UI_12_FONT_ID, I18N.get(noticeStrId_), contentW - 16).c_str());
   }
+  y += noticeH;
 
+  // 2. Framed square album art.
+  const Rect coverBox{contentX + (contentW - coverSide) / 2, y, coverSide, coverSide};
+  coverRect_ = coverBox;
+  renderer.drawRect(coverBox.x, coverBox.y, coverBox.width, coverBox.height, 2, true);
 #if defined(ESP_PLATFORM)
   const bool useBitmap = (snap.coverUrl[0] != '\0' && strcmp(snap.coverUrl, s_coverLoadedUrl) == 0);
 #else
   const bool useBitmap = false;
 #endif
-  drawCoverArt(coverBox, useBitmap, snap.state);
+  drawCoverArt(Rect(coverBox.x + 5, coverBox.y + 5, coverBox.width - 10, coverBox.height - 10), useBitmap);
+  y += coverSide + gapBase;
 
-  int y = coverBox.y + coverBox.height + 14;
-
-  // Centered song title + artist/album.
+  // 3. Centered track title + artist/album.
   const char* titleSrc = snap.title[0] ? snap.title : tr(STR_MIPLAY_NO_TRACK);
   const std::string title = renderer.truncatedText(NOTOSANS_18_FONT_ID, titleSrc, contentW - 16);
   const int titleW = renderer.getTextWidth(NOTOSANS_18_FONT_ID, title.c_str(), EpdFontFamily::BOLD);
@@ -646,104 +716,89 @@ void MiPlayActivity::render(RenderLock&&) {
   std::string sub;
   if (snap.artist[0] && snap.album[0]) sub = std::string(snap.artist) + " - " + snap.album;
   else if (snap.artist[0]) sub = snap.artist;
-  else sub = miplay::isPlaying() ? tr(STR_MIPLAY_PLAYING) : tr(STR_MIPLAY_STOPPED);
+  else sub = tr(STR_MIPLAY_STATUS_WAITING);
   const std::string subTrunc = renderer.truncatedText(UI_12_FONT_ID, sub.c_str(), contentW - 24);
   const int subW = renderer.getTextWidth(UI_12_FONT_ID, subTrunc.c_str());
   renderer.drawText(UI_12_FONT_ID, contentX + std::max(0, (contentW - subW) / 2), y, subTrunc.c_str());
-  y += lineH12 + 14;
+  y += lineH12 + gapBase;
 
-  // Progress bar with left current time and right total duration.
-  const int barX = contentX + 8;
-  const int barW = contentW - 16;
-  renderer.drawRect(barX, y, barW, 10, 2, true);
+  // 4. Slim progress scrubber with current/total time.
+  const int barX = contentX;
+  const int barW = contentW;
+  renderer.drawRect(barX, y, barW, 6, 1, true);
   if (snap.durationMs > 0 && snap.positionMs > 0) {
-    const int fillW = static_cast<int>((barW - 4) * std::min<uint64_t>(snap.positionMs, snap.durationMs) / snap.durationMs);
-    if (fillW > 0) renderer.fillRect(barX + 2, y + 2, fillW, 6, true);
+    const int fillW = static_cast<int>((barW - 2) * std::min<uint64_t>(snap.positionMs, snap.durationMs) / snap.durationMs);
+    if (fillW > 0) renderer.fillRect(barX + 1, y + 1, fillW, 4, true);
   }
-  y += 14;
+  y += 14;  // 6px bar + 8px spacing
   char posStr[16], durStr[16];
   formatMs(snap.positionMs, posStr, sizeof(posStr));
   formatMs(snap.durationMs, durStr, sizeof(durStr));
   renderer.drawText(UI_12_FONT_ID, barX, y, posStr);
   const int durW = renderer.getTextWidth(UI_12_FONT_ID, durStr);
   renderer.drawText(UI_12_FONT_ID, barX + barW - durW, y, durStr);
-  y += lineH12 + 10;
+  y += lineH12 + gapBase;
 
-  // Transport buttons: Prev | Play/Pause (big inverted) | Next.
-  const int gap = 12;
-  const int sideW = std::min(112, contentW * 26 / 100);
-  const int midW = std::max(120, contentW - sideW * 2 - gap * 2);
-  prevRect_ = Rect(contentX, y, sideW, transportH);
-  playRect_ = Rect(prevRect_.x + prevRect_.width + gap, y, midW, transportH);
-  nextRect_ = Rect(playRect_.x + playRect_.width + gap, y, sideW, transportH);
+  // 5. Icon transport row: |<   (big circle)   >|
+  const int sideS = 58;
+  const int midS = 76;
+  const int groupSpan = sideS * 2 + midS + 48;  // 24px gaps around center
+  const int groupX = contentX + std::max(0, (contentW - groupSpan) / 2);
+  prevRect_ = Rect(groupX, y + (transportH - sideS) / 2, sideS, sideS);
+  playRect_ = Rect(groupX + sideS + 24, y + (transportH - midS) / 2, midS, midS);
+  nextRect_ = Rect(playRect_.x + playRect_.width + 24, y + (transportH - sideS) / 2, sideS, sideS);
+  drawTransportRow(prevRect_, playRect_, nextRect_, playing);
+  y += transportH + gapBase;
 
-  for (int i = 0; i < 2; ++i) {
-    const Rect r = (i == 0) ? prevRect_ : nextRect_;
-    renderer.drawRect(r.x, r.y, r.width, r.height, 2, true);
-    const char* lbl = (i == 0) ? tr(STR_MIPLAY_PREV) : tr(STR_MIPLAY_NEXT);
-    const std::string t = renderer.truncatedText(UI_12_FONT_ID, lbl, r.width - 12);
-    const int tw = renderer.getTextWidth(UI_12_FONT_ID, t.c_str(), EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, r.x + (r.width - tw) / 2, r.y + (r.height - lineH12) / 2, t.c_str(), true,
-                      EpdFontFamily::BOLD);
-  }
-  const bool playing = (snap.state == miplay::PlayState::Playing);
-  renderer.fillRect(playRect_.x, playRect_.y, playRect_.width, playRect_.height, true);
-  drawPlayIcon(playRect_, playing);
-  y += transportH + 10;
-
-  // Volume row: [-] + bar + % + [+].
-  const int btnS = 42;
-  volMinusRect_ = Rect(contentX, y + 2, btnS, btnS);
-  volPlusRect_ = Rect(contentX + contentW - btnS, y + 2, btnS, btnS);
-  renderer.drawRect(volMinusRect_.x, volMinusRect_.y, volMinusRect_.width, volMinusRect_.height, 2, true);
-  renderer.drawRect(volPlusRect_.x, volPlusRect_.y, volPlusRect_.width, volPlusRect_.height, 2, true);
-  renderer.fillRect(volMinusRect_.x + 12, volMinusRect_.y + btnS / 2 - 1, btnS - 24, 3, true);
-  renderer.fillRect(volPlusRect_.x + 12, volPlusRect_.y + btnS / 2 - 1, btnS - 24, 3, true);
-  renderer.fillRect(volPlusRect_.x + btnS / 2 - 1, volPlusRect_.y + 12, 3, btnS - 24, true);
+  // 6. Volume row: label  [-]  bar  [+]  %.
+  const char* volLabel = tr(STR_MIPLAY_VOLUME);
+  const int volLabelW = renderer.getTextWidth(UI_12_FONT_ID, volLabel);
+  renderer.drawText(UI_12_FONT_ID, contentX, y + (volumeH - lineH12) / 2, volLabel);
+  const int btnS = 34;
+  volMinusRect_ = Rect(contentX + volLabelW + 12, y + (volumeH - btnS) / 2, btnS, btnS);
 
   char volBuf[32];
   snprintf(volBuf, sizeof(volBuf), "%u%%", static_cast<unsigned>(snap.volume));
-  const int volTextW = renderer.getTextWidth(UI_12_FONT_ID, volBuf);
-  const int vBarX = volMinusRect_.x + volMinusRect_.width + 12;
-  const int vBarW = std::max(40, contentW - (btnS + 12) * 2 - volTextW - 12);
-  const int vBarY = volMinusRect_.y + btnS / 2 - 5;
-  renderer.drawRect(vBarX, vBarY, vBarW, 10, 2, true);
-  const int vFill = (vBarW - 4) * std::min<uint32_t>(snap.volume, 100) / 100;
-  if (vFill > 0) renderer.fillRect(vBarX + 2, vBarY + 2, vFill, 6, true);
-  renderer.drawText(UI_12_FONT_ID, vBarX + vBarW + 8, volMinusRect_.y + (btnS - lineH12) / 2, volBuf);
-  y += volumeH + 8;
+  const int volTextW = std::max(34, renderer.getTextWidth(UI_12_FONT_ID, volBuf));
+  const int volTextX = contentX + contentW - volTextW;
+  volPlusRect_ = Rect(volTextX - 10 - btnS, y + (volumeH - btnS) / 2, btnS, btnS);
 
-  // Bottom row: MiPlay receiver + AirKan + music sleep timer (3 equal touch buttons).
-  const int thirdW = (contentW - 20) / 3;
-  miplayToggleRect_ = Rect(contentX, y, thirdW, toggleH);
-  airkanToggleRect_ = Rect(contentX + thirdW + 10, y, thirdW, toggleH);
-  timerToggleRect_ = Rect(contentX + (thirdW + 10) * 2, y, contentW - (thirdW + 10) * 2, toggleH);
-
-  char mpBtn[64];
-  snprintf(mpBtn, sizeof(mpBtn), "MiPlay %s", miplay::running() ? tr(STR_STATE_ON) : tr(STR_STATE_OFF));
-  char akBtn[64];
-  snprintf(akBtn, sizeof(akBtn), "AirKan %s", akRunning ? tr(STR_STATE_ON) : tr(STR_STATE_OFF));
-  char tmBtn[64];
-  miplay::formatSleepTimerCompact(tmBtn, sizeof(tmBtn));
-
-  const Rect btns[3] = {miplayToggleRect_, airkanToggleRect_, timerToggleRect_};
-  const char* labels3[3] = {mpBtn, akBtn, tmBtn};
-  const bool on3[3] = {miplay::running(), akRunning, miplay::sleepTimerDisplayBucket() != 0};
-  for (int i = 0; i < 3; ++i) {
-    renderer.drawRect(btns[i].x, btns[i].y, btns[i].width, btns[i].height, 2, true);
-    if (on3[i]) renderer.fillRect(btns[i].x, btns[i].y, 4, btns[i].height, true);
-    const int tw = renderer.getTextWidth(UI_12_FONT_ID, labels3[i]);
-    const int tx = btns[i].x + std::max(6, (btns[i].width - tw) / 2);
-    renderer.drawText(UI_12_FONT_ID, tx, btns[i].y + (toggleH - lineH12) / 2, labels3[i]);
+  for (int i = 0; i < 2; ++i) {
+    const Rect r = (i == 0) ? volMinusRect_ : volPlusRect_;
+    renderer.drawRect(r.x, r.y, r.width, r.height, 1, true);
+    renderer.fillRect(r.x + 9, r.y + r.height / 2 - 1, r.width - 18, 2, true);
+    if (i == 1) renderer.fillRect(r.x + r.width / 2 - 1, r.y + 9, 2, r.height - 18, true);
   }
+  const int vBarX = volMinusRect_.x + volMinusRect_.width + 12;
+  const int vBarW = std::max(30, volPlusRect_.x - 12 - vBarX);
+  const int vBarY = y + volumeH / 2 - 3;
+  renderer.drawRect(vBarX, vBarY, vBarW, 6, 1, true);
+  const int vFill = (vBarW - 2) * std::min<uint32_t>(snap.volume, 100) / 100;
+  if (vFill > 0) renderer.fillRect(vBarX + 1, vBarY + 1, vFill, 4, true);
+  renderer.drawText(UI_12_FONT_ID, volTextX, y + (volumeH - lineH12) / 2, volBuf);
+  y += volumeH + gapBase;
 
-  // Bottom hints: Back returns to Apps while music keeps playing in background.
+  // 7. Two understated text entries (no ON/OFF switch boxes).
+  const int halfW = (contentW - 14) / 2;
+  timerRect_ = Rect(contentX, y, halfW, subRowH);
+  settingsRect_ = Rect(contentX + halfW + 14, y, contentW - halfW - 14, subRowH);
+  renderer.drawRect(timerRect_.x, timerRect_.y, timerRect_.width, timerRect_.height, 1, true);
+  renderer.drawRect(settingsRect_.x, settingsRect_.y, settingsRect_.width, settingsRect_.height, 1, true);
+
+  const std::string timerLabel = std::string(tr(STR_MIPLAY_SLEEP_TIMER)) + "  " + miplay::sleepTimerValueStr();
+  const std::string timerTrunc = renderer.truncatedText(UI_12_FONT_ID, timerLabel.c_str(), timerRect_.width - 10);
+  const int timerTw = renderer.getTextWidth(UI_12_FONT_ID, timerTrunc.c_str());
+  renderer.drawText(UI_12_FONT_ID, timerRect_.x + (timerRect_.width - timerTw) / 2, timerRect_.y + (subRowH - lineH12) / 2,
+                    timerTrunc.c_str());
+
+  const char* setLabel = tr(STR_MIPLAY_SETTINGS);
+  const int setTw = renderer.getTextWidth(UI_12_FONT_ID, setLabel);
+  renderer.drawText(UI_12_FONT_ID, settingsRect_.x + (settingsRect_.width - setTw) / 2,
+                    settingsRect_.y + (subRowH - lineH12) / 2, setLabel);
+
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_MIPLAY_PLAYPAUSE), tr(STR_MIPLAY_PREV), tr(STR_MIPLAY_NEXT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  // Borrowed from KOReader's UIManager and CrossMux's own ReaderRefresh.h:
-  // FAST_REFRESH for small deltas (progress/volume), HALF_REFRESH cleaning
-  // waveform on cover/track changes and promoted every ~12 fast refreshes to
-  // prevent residual buildup -- never any per-frame or animated redraws.
+
   const bool doClean = cleanRefreshPending_ || fastRefreshesSinceClean_ >= 11;
   cleanRefreshPending_ = false;
   if (doClean) {

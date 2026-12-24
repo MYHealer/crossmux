@@ -24,6 +24,11 @@
 #include "WifiCredentialStore.h"
 #include "activities/ActivityManager.h"
 #include "services/RemoteActionDispatch.h"
+#include "AirKanKeyRouter.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#include "activities/apps/miplay/MiPlayUiEvents.h"
+#endif
 #include "util/RemoteButtonInput.h"
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
@@ -227,7 +232,8 @@ bool enabled() {
   Preferences prefs;
   bool v = false;
   if (prefs.begin("airkan", true)) {
-    v = prefs.getBool("enabled", false);
+    // AirKan is useful out of the box on CROSSMUX_CAP_AIRKAN builds; user can turn it off in Playback settings.
+    v = prefs.getBool("enabled", true);
     prefs.end();
   }
   return v;
@@ -293,45 +299,36 @@ bool loop() {
   }
 
   if (!s_serversRunning || !s_keyQueue) return false;
+  // Context-aware routing: on the MiPlay screen AirKan drives music (prev/next
+  // track, play/pause, volume, timer); in the reader it drives page turning.
+  static const airkan_router::KeyOps kOps = {
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+      [] { miplay::prevTrack(); },
+      [] { miplay::nextTrack(); },
+      [] { miplay::togglePlayPause(); },
+      [] { miplay::adjustVolume(5); },
+      [] { miplay::adjustVolume(-5); },
+      [] { miplay_ui::requestTimerPopupFlag() = true; },
+      [] { miplay_ui::requestClosePlayerFlag() = true; },
+#else
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+#endif
+      [] { remote_action::deliver(bleturner::Action::PrevPage); },
+      [] { remote_action::deliver(bleturner::Action::NextPage); },
+      [] { remote_action::deliver(bleturner::Action::Confirm); },
+      [] { remote_action::deliver(bleturner::Action::Back); },
+      [] { remote_action::deliver(bleturner::Action::ReaderMenu); },
+  };
+
   int key = 0;
   bool acted = false;
   int guard = 0;
   while (xQueueReceive(s_keyQueue, &key, 0) == pdTRUE && guard++ < 8) {
     acted = true;
-    switch (key) {
-      case AIRKAN_KEY_UP:
-      case AIRKAN_KEY_LEFT:
-        remote_action::deliver(bleturner::Action::PrevPage);
-        break;
-      case AIRKAN_KEY_DOWN:
-      case AIRKAN_KEY_RIGHT:
-        remote_action::deliver(bleturner::Action::NextPage);
-        break;
-      case AIRKAN_KEY_DPAD_CENTER:
-      case AIRKAN_KEY_ENTER:
-        remote_action::deliver(bleturner::Action::Confirm);
-        break;
-      case AIRKAN_KEY_MENU:
-        // Dedicated remote menu button: opens the reader menu (or toolbar overlay),
-        // which also hosts the in-place MiPlay controls while music is running.
-        remote_action::deliver(bleturner::Action::ReaderMenu);
-        break;
-      case AIRKAN_KEY_VOL_UP:
-#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
-        miplay::adjustVolume(5);
-#endif
-        break;
-      case AIRKAN_KEY_VOL_DOWN:
-#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
-        miplay::adjustVolume(-5);
-#endif
-        break;
-      case AIRKAN_KEY_POWER:
-        remote_action::deliver(bleturner::Action::Back);
-        break;
-      default:
-        break;
-    }
+    const auto target = activityManager.isCurrentActivityNamed("MiPlay")
+                            ? airkan_router::RouteTarget::Music
+                            : airkan_router::RouteTarget::Reading;
+    airkan_router::routeKey(key, target, kOps);
   }
   return acted;
 }

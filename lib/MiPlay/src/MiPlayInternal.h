@@ -46,6 +46,8 @@ bool start();
 void stop();
 void loop();
 bool sendReceiverControl(const char* action, uint64_t value);
+// Non-blocking enqueue of a reverse-control command onto the network worker task.
+void enqueueReceiverControl(const char* action, uint64_t value);
 }  // namespace miplay::net
 
 #endif  // ESP_PLATFORM

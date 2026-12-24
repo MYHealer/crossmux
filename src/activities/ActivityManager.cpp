@@ -682,7 +682,8 @@ void ActivityManager::goToGame2048() { replaceActivityWith<Game2048Activity>(); 
 
 void ActivityManager::goToAirPage() { replaceActivityWith<AirPageActivity>(); }
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
-void ActivityManager::goToMiPlay() { replaceActivityWith<MiPlayActivity>(); }
+void ActivityManager::goToMiPlay() { pushMiPlay(); }
+void ActivityManager::pushMiPlay() { pushActivity(makeUniqueNoThrow<MiPlayActivity>(renderer, mappedInput)); }
 #endif
 
 void ActivityManager::goToBuddy() { replaceActivityWith<BuddyActivity>(); }

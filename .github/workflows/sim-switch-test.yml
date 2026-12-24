@@ -37,6 +37,11 @@ jobs:
       - name: Prepare platform tools
         run: python scripts/patch_pioarduino_cache.py --prepare-platform
 
+      - name: Run host unit tests for AirKan routing and track-skip debounce
+        run: |
+          g++ -std=gnu++17 -O2 -Wall -Wextra             -Ilib/AirKanSdk/src -Isrc/services -Ilib/MiPlay/src             scripts/tests/airkan_router_unit_test.cpp -o /tmp/airkan_router_unit_test
+          /tmp/airkan_router_unit_test
+
       - name: Build desktop simulator
         run: pio run -e simulator_mishare
 

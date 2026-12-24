@@ -1,9 +1,13 @@
 #include "MiPlay.h"
 #include "MiPlayInternal.h"
+#include "MiPlayControlGuard.h"
+#include <cstdio>
+#include <cstdlib>
 
 #include <Arduino.h>
 #include <string.h>
 
+static miplay_ctrl::TrackSkipDebouncer s_trackSkipDebouncer;
 static uint32_t s_sleepTimerDeadlineMs = 0;
 static uint16_t s_sleepTimerMinutes = 0;
 
@@ -357,18 +361,24 @@ void togglePlayPause() {
   shared::unlockState();
   if (!running()) return;
   const bool toPause = (cur == PlayState::Playing);
-  if (authenticated) net::sendReceiverControl(toPause ? "pause" : "resume", 0);
+  if (authenticated) net::enqueueReceiverControl(toPause ? "pause" : "resume", 0);
   shared::setPlayState(toPause ? PlayState::Paused : PlayState::Playing);
 }
 
 void nextTrack() {
-  if (!running()) return;
-  net::sendReceiverControl("next", 0);
+  if (!running() || !s_trackSkipDebouncer.accept(1, millis())) return;
+  shared::lockState();
+  shared::snap.positionMs = 0;  // immediate progress-bar reset while phone track event arrives async
+  shared::unlockState();
+  net::enqueueReceiverControl("next", 0);
 }
 
 void prevTrack() {
-  if (!running()) return;
-  net::sendReceiverControl("prev", 0);
+  if (!running() || !s_trackSkipDebouncer.accept(-1, millis())) return;
+  shared::lockState();
+  shared::snap.positionMs = 0;
+  shared::unlockState();
+  net::enqueueReceiverControl("prev", 0);
 }
 
 void setVolume(int percent) {
@@ -384,7 +394,7 @@ void setVolume(int percent) {
 #if CROSSPOINT_CAP_SOUND_FEEDBACK
   HalAudioOutput::setVolume(static_cast<uint8_t>(next));
 #endif
-  if (running()) net::sendReceiverControl("volume", next);
+  if (running()) net::enqueueReceiverControl("volume", next);
 }
 
 void adjustVolume(const int delta) {
@@ -450,8 +460,47 @@ void stop() {
 bool running() { return s_demoRunning; }
 bool isPlaying() { return s_demoRunning && s_demo.state == PlayState::Playing; }
 
+void simSetCastActive(bool active) {
+  if (active) {
+    if (!s_demoRunning) start();
+    s_demoRunning = true;
+    s_demo.running = true;
+    s_demo.connected = true;
+    s_demo.authenticated = true;
+    s_demo.mediaActive = true;
+    s_demo.audioPaused = false;
+    s_demo.state = PlayState::Playing;
+    s_lastTick = 0;
+  } else {
+    // Phone ended casting: session and stream drop, receiver stays available.
+    s_demo.connected = false;
+    s_demo.authenticated = false;
+    s_demo.mediaActive = false;
+    s_demo.audioPaused = false;
+    s_demo.state = PlayState::Stopped;
+    s_demo.positionMs = 0;
+  }
+}
+
 void loop() {
   checkSleepTimerDue();
+  // Simulator-only external cast command file (used by automated switch tests).
+  static const char* castCmdPath = std::getenv("CROSSPOINT_SIM_CAST_FILE");
+  if (castCmdPath && *castCmdPath) {
+    static uint32_t lastPollMs = 0;
+    const uint32_t nowMs = millis();
+    if (nowMs - lastPollMs >= 100) {
+      lastPollMs = nowMs;
+      if (FILE* f = fopen(castCmdPath, "r")) {
+        char buf[32] = {};
+        const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+        fclose(f);
+        remove(castCmdPath);
+        if (n > 0 && strstr(buf, "start") != nullptr) simSetCastActive(true);
+        else if (n > 0 && strstr(buf, "stop") != nullptr) simSetCastActive(false);
+      }
+    }
+  }
   if (!s_demoRunning) return;
   const uint32_t now = millis();
   if (s_lastTick != 0 && s_demo.state == PlayState::Playing) {
@@ -473,7 +522,7 @@ void togglePlayPause() {
 }
 
 void nextTrack() {
-  if (!s_demoRunning) return;
+  if (!s_demoRunning || !s_trackSkipDebouncer.accept(1, millis())) return;
   s_trackIdx = (s_trackIdx + 1) % 2;
   s_demo.positionMs = 0;
   s_demo.durationMs = kDemoTracks[s_trackIdx].durationSec * 1000;
@@ -482,7 +531,15 @@ void nextTrack() {
   snprintf(s_demo.album, sizeof(s_demo.album), "%s", kDemoTracks[s_trackIdx].album);
 }
 
-void prevTrack() { nextTrack(); }
+void prevTrack() {
+  if (!s_demoRunning || !s_trackSkipDebouncer.accept(-1, millis())) return;
+  s_trackIdx = (s_trackIdx + 1) % 2;
+  s_demo.positionMs = 0;
+  s_demo.durationMs = kDemoTracks[s_trackIdx].durationSec * 1000;
+  snprintf(s_demo.title, sizeof(s_demo.title), "%s", kDemoTracks[s_trackIdx].title);
+  snprintf(s_demo.artist, sizeof(s_demo.artist), "%s", kDemoTracks[s_trackIdx].artist);
+  snprintf(s_demo.album, sizeof(s_demo.album), "%s", kDemoTracks[s_trackIdx].album);
+}
 
 void setVolume(int percent) {
   int v = percent;

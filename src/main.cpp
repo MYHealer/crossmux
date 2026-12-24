@@ -44,6 +44,9 @@
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
 #include "services/RemoteActionDispatch.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include "activities/apps/miplay/MiPlayUiEvents.h"
+#endif
 #include "OpdsServerStore.h"
 #include "OpdsTokenStore.h"
 #include "ReadingStatsStore.h"
@@ -579,6 +582,64 @@ bool miPlayAudioActive() {
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 bool s_serialMiPlayPending = false;
 uint32_t s_serialMiPlayStartMs = 0;
+
+// Automatic casting UX:
+//   - Incoming phone cast pushes MiPlayActivity ON TOP of the current screen
+//     (underlying reader instance, page index and section stay intact in RAM).
+//   - When the casting session drops (2.5 s grace for brief reconnects), pop back
+//     to that exact page.
+//   - If user manually presses Back on the player, pop back immediately, keep
+//     music playing in background, and do NOT force-reopen until the next cast.
+bool s_castPrevActive = false;
+uint32_t s_castActiveSinceMs = 0;
+uint32_t s_castGoneSinceMs = 0;
+bool s_pushMiPlayPending = false;
+bool s_popMiPlayPending = false;
+
+void handleMiPlayCastAutomation() {
+  const auto snap = miplay::snapshot();
+  const bool castActive = snap.running && snap.connected &&
+                         (snap.mediaActive || snap.state == miplay::PlayState::Playing);
+  const uint32_t now = millis();
+  const bool onMusicScreen = activityManager.isCurrentActivityNamed("MiPlay");
+
+  if (!castActive) miplay_ui::suppressAutoOpenFlag() = false;  // re-arm for next cast
+  if (castActive && !s_castPrevActive) s_castActiveSinceMs = now;
+  s_castPrevActive = castActive;
+
+  if (onMusicScreen) {
+    s_pushMiPlayPending = false;
+  } else {
+    miplay_ui::autoPushedFlag() = false;
+    s_castGoneSinceMs = 0;
+  }
+  if (s_pushMiPlayPending && (onMusicScreen || !castActive)) s_pushMiPlayPending = false;
+  if (s_popMiPlayPending && !onMusicScreen) s_popMiPlayPending = false;
+
+  // Auto-open on external casting start (600 ms metadata settle).
+  if (castActive && !onMusicScreen && !s_pushMiPlayPending && !miplay_ui::suppressAutoOpenFlag() &&
+      !activityManager.requiresExclusiveStorageLoop() && s_castActiveSinceMs != 0 &&
+      now - s_castActiveSinceMs >= 600) {
+    s_pushMiPlayPending = true;
+    miplay_ui::autoPushedFlag() = true;
+    activityManager.pushMiPlay();
+  }
+
+  // Auto-exit when phone ends casting while this auto-pushed player is in front.
+  if (onMusicScreen && miplay_ui::autoPushedFlag() && !s_popMiPlayPending) {
+    if (!castActive) {
+      if (s_castGoneSinceMs == 0) s_castGoneSinceMs = now;
+      if (now - s_castGoneSinceMs >= 2500) {
+        miplay_ui::autoPushedFlag() = false;
+        s_castGoneSinceMs = 0;
+        s_popMiPlayPending = true;
+        activityManager.popActivity();
+      }
+    } else {
+      s_castGoneSinceMs = 0;
+    }
+  }
+}
 #endif
 }  // namespace
 
@@ -1411,6 +1472,7 @@ void loop() {
 #endif
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
   miplay::loop();
+  handleMiPlayCastAutomation();
   if (s_serialMiPlayPending) {
     if (WiFi.status() == WL_CONNECTED) {
       miplay::start();

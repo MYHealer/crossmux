@@ -61,4 +61,9 @@ void setSleepTimerMinutes(int minutes);
 int sleepTimerMinutes();            // configured duration (0 = off)
 uint32_t sleepTimerRemainingSec();  // remaining seconds rounded up (0 = off/expired)
 
+#if !defined(ESP_PLATFORM)
+// Simulator-only test hook: simulate an external phone starting/ending casting.
+void simSetCastActive(bool active);
+#endif
+
 }  // namespace miplay

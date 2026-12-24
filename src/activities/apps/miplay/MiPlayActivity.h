@@ -7,14 +7,16 @@
 #include <I18n.h>
 
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 #include "components/Rect.h"
 
 namespace miplay {
 enum class PlayState : uint8_t;
 }
 
-// Dedicated MiPlay casting playback screen (portrait e-ink layout inspired by
-// the circular cover + tonearm + transport controls of the 1.85" speaker UI).
+// Dedicated MiPlay casting player screen: framed album art, track/artist, slim
+// progress scrubber, vector transport icons, volume bar, plus two understated
+// text entries (Sleep timer popup / Playback settings popup) -- no ugly switch boxes.
 class MiPlayActivity final : public Activity {
  public:
   explicit MiPlayActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -30,15 +32,19 @@ class MiPlayActivity final : public Activity {
   void beginStartMiPlay();
   void openWifiPicker();
   void onWifiResult(const ActivityResult& result);
+  void closePlayerToPrevious();
+  void toggleAirkan();
+  void toggleMiPlayReceiver();
+  void openTimerPopup();
+  void openSettingsPopup();
   void triggerCoverFetch(uint32_t coverRev, const char* url);
-  void drawCoverArt(const Rect& box, bool useBitmap, miplay::PlayState state) const;
-  void drawPlayIcon(const Rect& box, bool playing) const;
+  void drawCoverArt(const Rect& innerBox, bool useBitmap) const;
+  void drawTransportRow(const Rect& prevR, const Rect& playR, const Rect& nextR, bool playing) const;
 
   bool wifiConnecting_ = false;
   uint32_t connectStartMs_ = 0;
   uint32_t lastRenderMs_ = 0;
 
-  // Throttled dirty tracking so e-ink refreshes are not spammed.
   char lastTitle_[128] = {};
   char lastArtist_[128] = {};
   char lastCoverUrl_[640] = {};
@@ -50,14 +56,17 @@ class MiPlayActivity final : public Activity {
   uint64_t lastPosBucket_ = UINT64_MAX;
   bool lastRunning_ = false;
   bool lastConnected_ = false;
+  bool lastMediaActive_ = false;
   bool lastAirkanRunning_ = false;
   bool lastAirkanLinked_ = false;
   bool lastWifiConnected_ = false;
   bool lastWifiConnecting_ = false;
   uint32_t lastTimerBucket_ = UINT32_MAX;
-  bool cleanRefreshPending_ = true;     // first paint cleans the Apps screen underneath
-  uint8_t fastRefreshesSinceClean_ = 0; // KOReader/ReaderRefresh-style periodic ghost cleanup
+  bool cleanRefreshPending_ = true;
+  uint8_t fastRefreshesSinceClean_ = 0;
   StrId noticeStrId_ = StrId::STR_NONE_OPT;
+
+  OptionPopup optionPopup{true};
 
   Rect coverRect_ = Rect(0, 0, 0, 0);
   Rect prevRect_ = Rect(0, 0, 0, 0);
@@ -65,9 +74,8 @@ class MiPlayActivity final : public Activity {
   Rect nextRect_ = Rect(0, 0, 0, 0);
   Rect volMinusRect_ = Rect(0, 0, 0, 0);
   Rect volPlusRect_ = Rect(0, 0, 0, 0);
-  Rect miplayToggleRect_ = Rect(0, 0, 0, 0);
-  Rect airkanToggleRect_ = Rect(0, 0, 0, 0);
-  Rect timerToggleRect_ = Rect(0, 0, 0, 0);
+  Rect timerRect_ = Rect(0, 0, 0, 0);
+  Rect settingsRect_ = Rect(0, 0, 0, 0);
 };
 
 #endif  // CROSSMUX_CAP_MIPLAY
