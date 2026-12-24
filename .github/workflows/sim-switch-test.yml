@@ -1,6 +1,8 @@
 name: Simulator Switch Tests
 
 on:
+  push:
+    branches: [feat/mishare]
   workflow_dispatch:
 
 permissions:
