@@ -82,6 +82,10 @@ SET_LOOP_TASK_STACK_SIZE(24 * 1024)
 #include <SoundFeedback.h>
 #endif
 
+#if CROSSMUX_CAP_MISHARE
+#include <MiShare.h>
+#endif
+
 GfxRenderer renderer(display);
 MappedInputManager mappedInputManager(gpio, renderer);
 ActivityManager activityManager(renderer, mappedInputManager);
@@ -1032,6 +1036,9 @@ void setup() {
   // timestamps, loan-expiry checks).
   trustedtime::init();
   bleturner::begin(pageturner::host, SETTINGS.ble);
+#if CROSSMUX_CAP_MISHARE
+  mishare::begin();
+#endif
 
   // Brightness and warmth are always restored. A normal wake starts with the
   // light off unless Restore Light on Wake is enabled; silent maintenance
@@ -1348,8 +1355,20 @@ void loop() {
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
       }
+#if CROSSMUX_CAP_MISHARE
+      else if (cmd == "MISHARE") {
+        // The BLE page turner owns the radio; stop it before MiShare discovery.
+        bleturner::stopNow(2000);
+        mishare::start();
+      } else if (cmd == "MISHARE_STOP") {
+        mishare::stop();
+      }
+#endif
     }
   }
+#if CROSSMUX_CAP_MISHARE
+  mishare::loop();
+#endif
 
   // Check for any real user activity (button, touch, or tilt).
   static unsigned long lastActivityTime = millis();

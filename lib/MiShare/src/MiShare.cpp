@@ -33,6 +33,8 @@
 #include <freertos/task.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -411,7 +413,7 @@ class Download : public Stream {
       LOG_ERR("MISHARE", "file exceeded metadata size at %llu bytes",
               static_cast<unsigned long long>(received));
       failed = true;
-      return 0;
+      return false;
     }
     for (size_t copied = 0; copied < size;) {
       const size_t count = std::min(size - copied, sizeof(buffer) - buffered);
@@ -461,7 +463,7 @@ class Download : public Stream {
       LOG_ERR("MISHARE", "microSD write failed at %llu bytes, wrote %u/%u",
               static_cast<unsigned long long>(received), unsigned(written), unsigned(buffered));
       failed = true;
-      return 0;
+      return false;
     }
     buffered = 0;
     return true;
