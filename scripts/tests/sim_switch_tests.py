@@ -103,13 +103,13 @@ def build_scenarios(out_dir: Path) -> list[tuple[str, Timeline, list[Check], flo
 
     # ---------------- Scenario A: MiPlay player switches ----------------
     a = Timeline()
-    a.tap(2.0, "CONFIRM")       # confirm Simplified Chinese on first-boot language screen
-    a.tap(5.0, "RIGHT")         # Home tab -> next tab
-    a.tap(7.0, "RIGHT")         # -> Apps tab
-    a.tap(9.0, "DOWN")          # focus into Apps grid (index 0 Library)
-    a.tap(10.5, "DOWN")         # index 1 MiPlay Music
-    a.tap(12.0, "CONFIRM")      # open MiPlay (auto-starts receiver on simulator)
-    a.shot(17.5, out_dir / "A01-default-playing.png")
+    # Pre-seeded SD starts directly on Chinese Home (mainTabFocus = Tabs).
+    a.tap(4.5, "RIGHT")         # Home tab -> next tab
+    a.tap(6.5, "RIGHT")         # -> Apps tab
+    a.tap(8.5, "DOWN")          # focus into Apps grid (index 0 Library)
+    a.tap(10.0, "DOWN")         # index 1 MiPlay Music
+    a.tap(11.5, "CONFIRM")      # open MiPlay (auto-starts receiver on simulator)
+    a.shot(17.0, out_dir / "A01-default-playing.png")
     a.tap(20.0, "CONFIRM")      # toggle -> paused
     a.shot(23.0, out_dir / "A02-paused.png")
     a.tap(25.5, "CONFIRM")      # toggle -> playing again
@@ -157,12 +157,12 @@ def build_scenarios(out_dir: Path) -> list[tuple[str, Timeline, list[Check], flo
 
     # ---------------- Scenario B: reader-menu music controls ----------------
     b = Timeline()
-    b.tap(2.0, "CONFIRM")       # language
-    b.tap(5.0, "RIGHT")
-    b.tap(7.0, "RIGHT")
-    b.tap(9.0, "DOWN")
-    b.tap(10.5, "DOWN")
-    b.tap(12.0, "CONFIRM")      # MiPlay running in background
+    # Pre-seeded SD starts directly on Chinese Home (mainTabFocus = Tabs).
+    b.tap(4.5, "RIGHT")
+    b.tap(6.5, "RIGHT")
+    b.tap(8.5, "DOWN")
+    b.tap(10.0, "DOWN")
+    b.tap(11.5, "CONFIRM")      # MiPlay running in background
     b.tap(15.5, "BACK")         # #1: MiPlay Back -> Apps (Content focus), music keeps playing
     b.tap(19.0, "BACK")         # #2: Apps Content focus -> Tabs focus (handled by ActivityManager)
     b.tap(22.5, "BACK")         # #3: Apps onBackButton() -> goHome() -> Home (InxRecent, Tabs focus)
@@ -220,9 +220,9 @@ def build_scenarios(out_dir: Path) -> list[tuple[str, Timeline, list[Check], flo
 
     # ---------------- Scenario C: pure reading hides music rows ----------------
     c = Timeline()
-    c.tap(2.0, "CONFIRM")       # language -> Home (goHome sets mainTabFocus=Tabs)
-    c.tap(5.5, "DOWN")          # focus to content (first recent book)
-    c.tap(8.5, "CONFIRM")       # open manual (MiPlay never started)
+    # Pre-seeded SD starts directly on Chinese Home (mainTabFocus = Tabs).
+    c.tap(6.0, "DOWN")          # focus to content (first recent book)
+    c.tap(9.0, "CONFIRM")       # open manual (MiPlay never started)
     c.shot(20.0, out_dir / "C01-reader-no-music.png")
     c.tap(23.0, "CONFIRM")      # open reader menu
     c.tap(28.0, "UP")           # wrap to last row
@@ -248,22 +248,47 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     converter = shutil.which("convert") or (shutil.which("magick") and "magick")
-    total_failures = 0
-    summary_lines = ["# Simulator Switch Test Report", ""]
 
-    for name, tl, checks, timeout_s in build_scenarios(out_dir):
-        print(f"\n=== Scenario {name} ===", flush=True)
-        workdir = out_dir / f"work-{name}"
+    def launch(workdir: Path, script: str, timeout_s: float) -> subprocess.CompletedProcess:
         workdir.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ)
         env["SDL_RENDER_DRIVER"] = "software"
         env["CROSSPOINT_SIM_SCREEN_TEXT"] = "1"
-        env["CROSSPOINT_SIM_INPUT_SCRIPT"] = tl.script()
+        env["CROSSPOINT_SIM_INPUT_SCRIPT"] = script
         env["CROSSPOINT_SIM_WAIT_TIMEOUT_MS"] = "30000"
-        proc = subprocess.run(
-            ["xvfb-run", "-a", program],
-            cwd=str(workdir), env=env, capture_output=True, text=True, timeout=timeout_s + 45,
-        )
+        return subprocess.run(["xvfb-run", "-a", program], cwd=str(workdir), env=env,
+                              capture_output=True, text=True, timeout=timeout_s + 45)
+
+    # Preflight: pick Simplified Chinese once on a clean boot and install User Guide,
+    # then clone that SD image (`fs_`) into each scenario so no scenario races the
+    # first-boot language screen timing.
+    preflight_work = out_dir / "work-preflight"
+    preflight_ok = False
+    for attempt, script in enumerate(("3500:CONFIRM;7000:QUIT", "5500:CONFIRM;9500:QUIT")):
+        if preflight_work.exists():
+            shutil.rmtree(preflight_work)
+        preflight = launch(preflight_work, script, 20.0)
+        (out_dir / f"preflight-{attempt}.log").write_text(preflight.stdout + "\n" + preflight.stderr, encoding="utf-8")
+        preflight_screens = parse_screens(preflight.stdout + "\n" + preflight.stderr)
+        if any("总时长" in s and "阅读次数" in s for s in preflight_screens):
+            preflight_ok = True
+            print("Preflight OK: Chinese Home reached and User Guide installed", flush=True)
+            break
+        print(f"Preflight attempt {attempt} did not reach Chinese Home; retrying with later CONFIRM", flush=True)
+
+    total_failures = 0
+    summary_lines = ["# Simulator Switch Test Report", ""]
+    if not preflight_ok:
+        print("PREFLIGHT FAILED: could not seed Chinese Home SD image", flush=True)
+        return 1
+
+    for name, tl, checks, timeout_s in build_scenarios(out_dir):
+        print(f"\n=== Scenario {name} ===", flush=True)
+        workdir = out_dir / f"work-{name}"
+        if workdir.exists():
+            shutil.rmtree(workdir)
+        shutil.copytree(preflight_work / "fs_", workdir / "fs_")
+        proc = launch(workdir, tl.script(), timeout_s)
         combined = proc.stdout + "\n" + proc.stderr
         log_path = out_dir / f"{name}.log"
         log_path.write_text(combined, encoding="utf-8")
