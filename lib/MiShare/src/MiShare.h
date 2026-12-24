@@ -6,7 +6,8 @@
 // Port of the HyperOS MiShare PC-mode receiver from Kingtous/esp32-multidrop:
 //   BLE manufacturer-data discovery (0x038f) -> AES-derived phone hotspot
 //   password -> HTTPS GET/POST on port 9999 -> staged save on SD /MultiDrop.
-// Trigger from USB serial with "CMD:MISHARE" (the main loop already parses CMD:).
+// UI entry: File Transfer -> MiShare Book Transfer (serial: "CMD:MISHARE").
+// Received books are saved directly to the SD root.
 namespace mishare {
 
 void begin();   // create the offer queue; call once after Storage + BLE are ready

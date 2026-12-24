@@ -500,11 +500,13 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
   const String name = safeName(info["name"] | "file");
   char prefix[9];
   snprintf(prefix, sizeof(prefix), "%08lx", static_cast<unsigned long>(esp_random()));
-  const String stem = String("/MultiDrop/") + prefix + '_' + name;
-  const String temporary = String("/MultiDrop/.mishare-rx-") + prefix;
+  // Save directly to the SD root so the book shows up in Browse Files / Library
+  // like a web-uploaded book. Only fall back to a prefixed name on collision.
+  String stem = String("/") + name;
+  const String temporary = String("/.mishare-rx-") + prefix;
   {
     Storage::StorageLock lock;
-    if (Storage.exists(stem.c_str())) return false;
+    if (Storage.exists(stem.c_str())) stem = String("/") + prefix + '_' + name;
   }
 
   JsonDocument report;
@@ -512,7 +514,7 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
   report["data"]["code"] = 3;
   report["data"]["id"] = id;
   report["data"]["dstname"] = name;
-  report["data"]["dstpath"] = "/MultiDrop";
+  report["data"]["dstpath"] = "/";
   api.post("report", report);
 
   HalFile file;
@@ -560,13 +562,6 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
 }
 
 bool pullMiShareFiles(IPAddress server, IPAddress alternate, uint16_t receiver, uint16_t task) {
-  {
-    Storage::StorageLock lock;
-    if (!Storage.ensureDirectoryExists("/MultiDrop")) {
-      LOG_ERR("MISHARE", "cannot create /MultiDrop directory on microSD");
-      return false;
-    }
-  }
   PhoneApi api(server, receiver, task);
   for (unsigned batch = 0; batch < 16; ++batch) {
     Metadata metadata;

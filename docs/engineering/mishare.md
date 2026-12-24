@@ -17,17 +17,20 @@ This is an **opt-in** environment derived from `waveshare_epaper_397_hardware`:
 flash for the BLE/HTTPS receiver inside the 6,553,600-byte (0x640000) app slot.
 The standard `waveshare_epaper_397_nightly` image is unchanged.
 
-## Usage
+## Usage (a book-transfer method, nothing else)
 
-1. Open USB serial at 115200 and send `CMD:MISHARE` (the main loop's existing
-   `CMD:` parser). This stops the BLE page-turner radio and starts continuous
-   MiShare discovery.
-2. On a Xiaomi/HyperOS phone, share a file via **Mi Share / 小米互传** and select
-   **MultiDrop**. The receiver automatically accepts the offer, derives the
-   temporary 2.4 GHz hotspot password, joins it, and pulls the files over
+1. On the device: **File Transfer → MiShare Book Transfer**. This releases Wi-Fi
+   and the BLE page-turner radio, starts continuous MiShare discovery, and returns
+   Home so you can keep using the reader while waiting for a book. (USB serial
+   `CMD:MISHARE` / `CMD:MISHARE_STOP` also work for debugging.)
+2. On a Xiaomi/HyperOS phone, share an EPUB/TXT via **Mi Share / 小米互传** and
+   select **MultiDrop**. The receiver automatically accepts the offer, derives the
+   temporary 2.4 GHz hotspot password, joins it, and pulls the file over
    `https://<host>:9999/api/1.0/`.
-3. Files are staged as `/MultiDrop/.mishare-rx-*` and renamed to
-   `/MultiDrop/<8-hex>_<safe-name>` only after a complete download and MD5 check.
+3. Files are staged as `/.mishare-rx-*` on the SD root and renamed to
+   `/<safe-name>` (with an 8-hex prefix only on collision) after a complete
+   download and MD5 check — so they appear right in Browse Files / Library like
+   any web-uploaded book.
 4. Keep the microSD unmounted from USB while receiving (`Storage.usbDriveState()`
    is checked before starting a transfer).
 
@@ -67,6 +70,6 @@ Protocol constants (`0x038f` company ID, offer TLV parser, AES-128-CBC key/IV,
 - [ ] Offer is addressed to this device (`deviceId` matches), accept advert sent.
 - [ ] 2.4 GHz phone hotspot found and joined (password derivation verified).
 - [ ] `fileinfo` / `file` / `report` / `fileverify` / `taskcomplete` succeed.
-- [ ] File appears under `/MultiDrop` with matching MD5 and survives reboot.
+- [ ] File appears on the SD root (Browse Files / Library) with matching MD5 and survives reboot.
 - [ ] USB Drive ownership blocks receiving and BLE page turner resumes after exit.
 - [ ] Sleep/deep-sleep cleans up Wi-Fi and BLE without hangs or OOM.

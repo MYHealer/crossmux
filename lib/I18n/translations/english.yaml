@@ -1415,3 +1415,7 @@ STR_ABOUT_SD_SIZE: "SD Size"
 STR_ABOUT_SD_USED: "SD Used"
 
 STR_ABOUT_SD_FREE: "SD Free"
+
+STR_MISHARE_TITLE: "MiShare Book Transfer"
+
+STR_MISHARE_DESC: "Receive books from Xiaomi Mi Share"

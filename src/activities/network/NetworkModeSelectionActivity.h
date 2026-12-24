@@ -4,7 +4,16 @@
 
 #include "activities/UiListActivity.h"
 
-enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIVE, OPDS_BROWSER };
+enum class NetworkMode {
+  JOIN_NETWORK,
+  CONNECT_CALIBRE,
+  CREATE_HOTSPOT,
+  USB_DRIVE,
+  OPDS_BROWSER,
+#if CROSSMUX_CAP_MISHARE
+  MISHARE,
+#endif
+};
 
 /**
  * NetworkModeSelectionActivity presents the user with a choice:
@@ -29,6 +38,11 @@ class NetworkModeSelectionActivity final : public UiListActivity {
 #else
   static constexpr int MAX_ITEM_COUNT = 4;
 #endif
+#if CROSSMUX_CAP_MISHARE
+  static constexpr int MAX_ITEM_COUNT_MISHARE = MAX_ITEM_COUNT + 1;
+#else
+  static constexpr int MAX_ITEM_COUNT_MISHARE = MAX_ITEM_COUNT;
+#endif
 
   void onModeSelected(NetworkMode mode);
   void onCancel();
@@ -43,7 +57,7 @@ class NetworkModeSelectionActivity final : public UiListActivity {
   // Row storage: built once in the constructor instead of every buildScreen()
   // call, into fixed-capacity storage that avoids any heap allocation for the
   // row list. actionValue is the row index; rowModes_ maps it to a mode.
-  freeink::ui::ListItem rowItems_[MAX_ITEM_COUNT]{};
-  NetworkMode rowModes_[MAX_ITEM_COUNT]{};
+  freeink::ui::ListItem rowItems_[MAX_ITEM_COUNT_MISHARE]{};
+  NetworkMode rowModes_[MAX_ITEM_COUNT_MISHARE]{};
   int rowCount_ = 0;
 };

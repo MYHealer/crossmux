@@ -25,8 +25,12 @@ constexpr ModeRow MODE_ROWS[] = {
 #if FREEINK_CAP_USB_MSC
     {NetworkMode::USB_DRIVE, StrId::STR_USB_DRIVE, StrId::STR_USB_DRIVE_DESC, UIIcon::Usb},
 #endif
+#if CROSSMUX_CAP_MISHARE
+    {NetworkMode::MISHARE, StrId::STR_MISHARE_TITLE, StrId::STR_MISHARE_DESC, UIIcon::Transfer},
+#endif
 };
-static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionActivity::MAX_ITEM_COUNT);
+static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) ==
+              NetworkModeSelectionActivity::MAX_ITEM_COUNT_MISHARE);
 }  // namespace
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
