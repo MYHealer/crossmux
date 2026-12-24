@@ -1,0 +1,65 @@
+name: CrossMux Waveshare 3.97 test firmware
+
+on:
+  push:
+    branches: [test/waveshare-epaper-397]
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Use isolated PlatformIO tools
+        run: |
+          echo "PLATFORMIO_CORE_DIR=$RUNNER_TEMP/platformio" >> "$GITHUB_ENV"
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Install pioarduino Core
+        run: uv pip install --system pioarduino==6.2.0
+      - name: Prepare the upstream toolchain
+        run: python scripts/patch_pioarduino_cache.py --prepare-platform
+      - name: Build Waveshare ESP32-S3-ePaper-3.97
+        run: pio run -e waveshare_epaper_397_nightly
+      - name: Package and verify the firmware
+        run: |
+          python scripts/package_nightly_target.py waveshare_epaper_397 \
+            --channel nightly --output dist/waveshare-epaper-397
+          cd dist/waveshare-epaper-397
+          sha256sum --check *-SHA256SUMS
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifests = sorted(Path(".").glob("*.json"))
+          if not manifests:
+              raise SystemExit("Missing board manifest")
+          manifest = json.loads(manifests[0].read_text())
+          assert manifest["boardTag"] == "waveshare_epaper_397"
+          assets = sorted(manifest["assets"], key=lambda asset: asset["offset"])
+          assert [asset["offset"] for asset in assets] == [0, 0x8000, 0xE000, 0x10000]
+          arguments = " ".join(f"{asset['offset']:#x} {asset['name']}" for asset in assets)
+          command = (
+              "esptool --chip esp32s3 -p COMx -b 460800 write-flash "
+              "--flash-mode dio --flash-size 16MB --flash-freq 80m " + arguments
+          )
+          Path("flash-command.txt").write_text(command + "\n", encoding="utf-8")
+          print(command)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crossmux-waveshare-epaper-397-test
+          path: dist/waveshare-epaper-397/
+          if-no-files-found: error
+          retention-days: 14
