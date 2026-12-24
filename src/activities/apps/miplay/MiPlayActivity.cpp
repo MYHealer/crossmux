@@ -94,7 +94,7 @@ void drawTriangle(const GfxRenderer& renderer, const int tipX, const int cy, con
 
 void drawCentered(const GfxRenderer& renderer, const uint32_t fontId, const int centerX, const int y,
                   const std::string& text, const int maxW, const bool bold = false) {
-  const EpdFontFamily fam = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+  const EpdFontFamily::Style fam = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
   const std::string clipped = renderer.truncatedText(fontId, text.c_str(), maxW);
   const int tw = renderer.getTextWidth(fontId, clipped.c_str(), fam);
   renderer.drawText(fontId, centerX - tw / 2, y, clipped.c_str(), true, fam);
@@ -642,7 +642,7 @@ void MiPlayActivity::render(RenderLock&&) {
     if (!artistText.empty()) artistText += " - ";
     artistText += snap.album;
   }
-  if (artistText.empty() && noticeStrId_ != StrId::STR_NONE_OPT) artistText = tr(noticeStrId_);
+  if (artistText.empty() && noticeStrId_ != StrId::STR_NONE_OPT) artistText = I18N.get(noticeStrId_);
   drawCentered(renderer, UI_12_FONT_ID, centerX, y, artistText, contentW, false);
   y += lineH12 + gap2;
 
