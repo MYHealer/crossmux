@@ -5,7 +5,7 @@
 // Ported from Kingtous/esp32-multidrop (src/mi_share.cpp, src/mi_share_files.cpp).
 // Adaptations for CrossMux:
 //   * Bluedroid BLEDevice/BLEScan -> NimBLE-Arduino 2.5.1 (NimBLEScanCallbacks)
-//   * FsVolume/FsFile/StorageGuard -> HalStorage/HalFile/Storage::StorageLock
+//   * FsVolume/FsFile/StorageGuard -> HalStorage/HalFile/HalStorage::StorageLock
 //   * showScreen/display.h          -> Logging.h (LOG_INF / LOG_ERR)
 //   * Parallel progress task        -> inline progress POST on a second TLS connection
 // The MiShare protocol constants, offer parser, AES hotspot password derivation and
@@ -180,10 +180,10 @@ bool advertise(const NimBLEAdvertisementData& data) {
 
 bool startDiscovery() {
   if (discovering.load() || receiving.load()) return true;
-  if (!NimBLEDevice::getInitialized()) {
+  if (!NimBLEDevice::isInitialized()) {
     NimBLEDevice::init(kDeviceName);
   }
-  if (!NimBLEDevice::getInitialized()) {
+  if (!NimBLEDevice::isInitialized()) {
     LOG_ERR("MISHARE", "BLE initialization failed");
     return false;
   }
@@ -207,7 +207,7 @@ bool startDiscovery() {
 }
 
 void stopDiscovery() {
-  if (NimBLEDevice::getInitialized()) {
+  if (NimBLEDevice::isInitialized()) {
     auto* advertising = NimBLEDevice::getAdvertising();
     if (advertising->isAdvertising()) advertising->stop();
     auto* scan = NimBLEDevice::getScan();
@@ -436,7 +436,7 @@ class Download : public Stream {
     if (failed || received != expected || !flushBuffer()) return false;
     bool synced;
     {
-      Storage::StorageLock lock;
+      HalStorage::StorageLock lock;
       synced = file.close();
     }
     if (!synced) {
@@ -456,7 +456,7 @@ class Download : public Stream {
     if (!buffered) return true;
     size_t written;
     {
-      Storage::StorageLock lock;
+      HalStorage::StorageLock lock;
       written = file.write(buffer, buffered);
     }
     if (written != buffered) {
@@ -505,7 +505,7 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
   String stem = String("/") + name;
   const String temporary = String("/.mishare-rx-") + prefix;
   {
-    Storage::StorageLock lock;
+    HalStorage::StorageLock lock;
     if (Storage.exists(stem.c_str())) stem = String("/") + prefix + '_' + name;
   }
 
@@ -519,7 +519,7 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
 
   HalFile file;
   {
-    Storage::StorageLock lock;
+    HalStorage::StorageLock lock;
     if (!Storage.openFileForWrite("MISHARE", temporary.c_str(), file)) {
       LOG_ERR("MISHARE", "cannot create temporary file on microSD");
       return false;
@@ -538,7 +538,7 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
   const char* expectedMd5 = info["md5"] | "";
   bool saved;
   {
-    Storage::StorageLock lock;
+    HalStorage::StorageLock lock;
     saved = received && !Storage.exists(stem.c_str()) && Storage.rename(temporary.c_str(), stem.c_str());
     if (!saved) Storage.remove(temporary.c_str());
   }
