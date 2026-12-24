@@ -581,12 +581,20 @@ void MiPlayActivity::render(RenderLock&&) {
   const int lineH18 = renderer.getLineHeight(NOTOSANS_18_FONT_ID);
 
   // Top status strip: MiPlay link state on left, AirKan state on right.
-  const char* miplayStatus = tr(STR_MIPLAY_STATUS_OFF);
-  if (wifiConnecting_) miplayStatus = tr(STR_MIPLAY_WIFI_CONNECTING);
-  else if (snap.running && snap.connected) miplayStatus = tr(STR_MIPLAY_STATUS_LINKED);
-  else if (snap.running) miplayStatus = tr(STR_MIPLAY_STATUS_WAITING);
+  std::string miplayStatus = tr(STR_MIPLAY_STATUS_OFF);
+  if (wifiConnecting_) {
+    miplayStatus = tr(STR_MIPLAY_WIFI_CONNECTING);
+  } else if (snap.running && snap.connected) {
+    // Show explicit playback state text on the status strip (not only the vector icon),
+    // so button/non-touch users can tell playing vs paused at a glance.
+    if (snap.state == miplay::PlayState::Playing) miplayStatus = std::string("MiPlay: ") + tr(STR_MIPLAY_PLAYING);
+    else if (snap.state == miplay::PlayState::Paused) miplayStatus = std::string("MiPlay: ") + tr(STR_MIPLAY_PAUSED);
+    else miplayStatus = std::string("MiPlay: ") + tr(STR_MIPLAY_STOPPED);
+  } else if (snap.running) {
+    miplayStatus = tr(STR_MIPLAY_STATUS_WAITING);
+  }
 
-  const std::string miplayLine = renderer.truncatedText(UI_12_FONT_ID, miplayStatus, contentW * 62 / 100);
+  const std::string miplayLine = renderer.truncatedText(UI_12_FONT_ID, miplayStatus.c_str(), contentW * 62 / 100);
   renderer.drawText(UI_12_FONT_ID, contentX, contentTop, miplayLine.c_str());
 
   const char* akState = akLinked ? tr(STR_MIPLAY_AIRKAN_LINKED) : (akRunning ? tr(STR_MIPLAY_AIRKAN_LISTENING) : tr(STR_MIPLAY_OFF));

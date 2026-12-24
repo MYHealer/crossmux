@@ -1,0 +1,56 @@
+name: Simulator Switch Tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sim-switch-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  switch-tests:
+    name: Run MiPlay / AirKan / Timer switch tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install simulator dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libssl-dev xvfb imagemagick
+
+      - name: Install PlatformIO Core
+        run: pip install pioarduino==6.2.0
+
+      - name: Prepare platform tools
+        run: python scripts/patch_pioarduino_cache.py --prepare-platform
+
+      - name: Build desktop simulator
+        run: pio run -e simulator_mishare
+
+      - name: Execute 3 isolated switch scenarios with screen-text assertions
+        run: |
+          python3 scripts/tests/sim_switch_tests.py \
+            --program .pio/build/simulator_mishare/program \
+            --out-dir /tmp/sim-switch-tests
+
+      - name: Upload screenshots, logs and report (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-switch-test-results
+          path: |
+            /tmp/sim-switch-tests/*.png
+            /tmp/sim-switch-tests/*.log
+            /tmp/sim-switch-tests/report.md
+          if-no-files-found: warn
