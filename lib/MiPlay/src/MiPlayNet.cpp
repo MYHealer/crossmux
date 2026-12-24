@@ -2937,6 +2937,7 @@ struct AacPipeline {
   int16_t savedPrev = 0;
   bool hasPrev = false;
   uint32_t lastRate = 0;
+  float lp1 = 0.0f, lp2 = 0.0f;  // two-pole anti-aliasing low-pass state (~8 kHz Nyquist)
 };
 
 void decodeAvailableAac(AacPipeline& p) {
@@ -2977,14 +2978,25 @@ void decodeAvailableAac(AacPipeline& p) {
       if (perCh > 2048) perCh = 2048;
       if (perCh >= 1 && info.outputSamps > 0) {
         const uint32_t rate = info.sampRateOut > 0 ? static_cast<uint32_t>(info.sampRateOut) : 44100u;
+        // Anti-aliasing low-pass before decimating to 16 kHz (Nyquist = 8 kHz).
+        // Pure linear interpolation alone lets >8 kHz energy fold into the band;
+        // two cascaded 1-pole stages at fc ~8 kHz (2*pi*fc ~ 50000 rad/s, 16 kHz Nyquist) give
+        // gentle -12 dB/oct attenuation of out-of-band energy at trivial cost.
+        const float alpha = 1.0f / (1.0f + static_cast<float>(rate) / 50000.0f);
+        float lp1 = p.lp1, lp2 = p.lp2;
+        if (!p.hasPrev || p.lastRate != rate) lp1 = lp2 = 0.0f;
         for (int i = 0; i < perCh; ++i) {
           int32_t acc = p.pcmOut[i * nCh];
           if (nCh == 2) acc += p.pcmOut[i * 2 + 1];
           acc >>= (nCh == 2 ? 1 : 0);
           if (acc > 32767) acc = 32767;
           if (acc < -32768) acc = -32768;
-          p.monoBuf[1 + i] = static_cast<int16_t>(acc);
+          lp1 += alpha * (static_cast<float>(acc) - lp1);
+          lp2 += alpha * (lp1 - lp2);
+          p.monoBuf[1 + i] = static_cast<int16_t>(lp2);
         }
+        p.lp1 = lp1;
+        p.lp2 = lp2;
         if (!p.hasPrev || p.lastRate != rate) {
           p.posQ = 1LL << 32;  // start at first real sample (monoBuf[1])
         }

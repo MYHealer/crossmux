@@ -16,12 +16,14 @@
 #define AIRKAN_PORT_ESP32 1
 #endif
 #include <airkan.h>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 
 #include "NetworkStartup.h"
 #include "WifiCredentialStore.h"
 #include "activities/ActivityManager.h"
+#include "services/RemoteActionDispatch.h"
 #include "util/RemoteButtonInput.h"
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
@@ -34,6 +36,9 @@ constexpr size_t kKeyQueueLen = 16;
 
 airkan_t* s_handle = nullptr;
 QueueHandle_t s_keyQueue = nullptr;
+std::atomic<uint8_t> s_linkNote{0};
+bool s_notePrevRunning = false;
+bool s_notePrevLinked = false;
 TaskHandle_t s_httpTask = nullptr;
 TaskHandle_t s_rcTask = nullptr;
 volatile bool s_httpDone = true;
@@ -258,11 +263,23 @@ void stop() {
   s_connectStartMs = 0;
 }
 
+LinkNote linkNote() { return static_cast<LinkNote>(s_linkNote.load(std::memory_order_acquire)); }
+void acknowledgeLinkNote() { s_linkNote.store(0, std::memory_order_release); }
+
 bool running() { return s_serversRunning; }
 bool connected() { return s_connected && s_serversRunning && s_handle && airkan_is_controlable(s_handle); }
 bool failed() { return s_failed; }
 
 bool loop() {
+  {
+    const bool runNow = s_serversRunning;
+    const bool linkedNow = connected();
+    if (runNow != s_notePrevRunning || linkedNow != s_notePrevLinked) {
+      s_notePrevRunning = runNow;
+      s_notePrevLinked = linkedNow;
+      s_linkNote.store(!runNow ? 0 : (linkedNow ? 2 : 1), std::memory_order_release);
+    }
+  }
   if (s_wantStart && !s_serversRunning) {
     if (WiFi.status() == WL_CONNECTED) {
       startServersNow();
@@ -284,15 +301,20 @@ bool loop() {
     switch (key) {
       case AIRKAN_KEY_UP:
       case AIRKAN_KEY_LEFT:
-        activityManager.remoteTurn(false, false);
+        remote_action::deliver(bleturner::Action::PrevPage);
         break;
       case AIRKAN_KEY_DOWN:
       case AIRKAN_KEY_RIGHT:
-        activityManager.remoteTurn(true, false);
+        remote_action::deliver(bleturner::Action::NextPage);
         break;
       case AIRKAN_KEY_DPAD_CENTER:
       case AIRKAN_KEY_ENTER:
-        activityManager.remoteClick(RemoteButton::Confirm);
+        remote_action::deliver(bleturner::Action::Confirm);
+        break;
+      case AIRKAN_KEY_MENU:
+        // Dedicated remote menu button: opens the reader menu (or toolbar overlay),
+        // which also hosts the in-place MiPlay controls while music is running.
+        remote_action::deliver(bleturner::Action::ReaderMenu);
         break;
       case AIRKAN_KEY_VOL_UP:
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
@@ -305,7 +327,7 @@ bool loop() {
 #endif
         break;
       case AIRKAN_KEY_POWER:
-        activityManager.remoteClick(RemoteButton::Back);
+        remote_action::deliver(bleturner::Action::Back);
         break;
       default:
         break;
@@ -337,8 +359,15 @@ bool running() { return s_simEnabled; }
 bool connected() { return false; }
 bool failed() { return false; }
 bool loop() { return false; }
+LinkNote linkNote() { return LinkNote::None; }
+void acknowledgeLinkNote() {}
 }  // namespace airkan_remote
 
 #endif  // ESP_PLATFORM
 
+#else  // !CROSSMUX_CAP_AIRKAN
+namespace airkan_remote {
+LinkNote linkNote() { return LinkNote::None; }
+void acknowledgeLinkNote() {}
+}  // namespace airkan_remote
 #endif  // CROSSMUX_CAP_AIRKAN

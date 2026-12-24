@@ -5,6 +5,9 @@
 #include <MiPlay.h>
 #include <MiPlayTimerUi.h>
 #endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "services/AirKanRemote.h"
+#endif
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
 #include <Epub/css/CssParser.h>
@@ -1041,6 +1044,12 @@ void EpubReaderActivity::loop() {
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock() && linkNoteTitle.repaint(bleturner::linkNote())) requestUpdate();
   }
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  {
+    RenderLock lock(RenderLock::Mode::Try);
+    if (lock.ownsLock() && airKanNoteTitle.repaint(airkan_remote::linkNote())) requestUpdate();
+  }
+#endif
 
   // Someone else turned the screen while this reader was stacked (the control
   // center's orientation tile). Reflow before the next render, or the page
@@ -2003,6 +2012,9 @@ bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
   READING_STATS.noteActivity();
   // A "Bluetooth failed" note has been read: the page this turn paints shows the title again.
   bleturner::acknowledgeLinkNote();
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::acknowledgeLinkNote();
+#endif
   {
     RenderLock lock;
     clearDeferredReposition();
@@ -2058,6 +2070,9 @@ bool EpubReaderActivity::skipPages(int amount) {
     return true;
   }
   bleturner::acknowledgeLinkNote();
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::acknowledgeLinkNote();
+#endif
   if (amount > 0) {
     RenderLock lock;
     nextPageNumber = 0;
@@ -3582,7 +3597,16 @@ void EpubReaderActivity::renderStatusBar() const {
     title = tr(STR_BT_LOW_MEMORY);
   } else if (note != bleturner::LinkNote::None) {
     title = note == bleturner::LinkNote::Connecting ? tr(STR_BT_CONNECTING) : tr(STR_BT_FAILED);
-  } else if (automaticPageTurnActive) {
+  }
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  else if (airKanNoteTitle.draw(sb.showsTitle() && note == bleturner::LinkNote::None && !automaticPageTurnActive,
+                                airkan_remote::linkNote()) != airkan_remote::LinkNote::None) {
+    const auto ak = airkan_remote::linkNote();
+    title = std::string("AirKan: ") +
+            (ak == airkan_remote::LinkNote::Linked ? tr(STR_MIPLAY_AIRKAN_LINKED) : tr(STR_MIPLAY_AIRKAN_LISTENING));
+  }
+#endif
+  else if (automaticPageTurnActive) {
     title = tr(STR_AUTO_TURN_ENABLED) + std::to_string(60 * 1000 / pageTurnDuration);
     const uint8_t statusBarHeight = UITheme::getInstance().getStatusBarHeight();
     if (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight()) {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 class GfxRenderer;
 
 // Xiaomi AirKan background page-turn / remote control service.
@@ -27,5 +29,11 @@ bool setEnabled(bool on, GfxRenderer* renderer = nullptr);
 // Call from the Arduino main loop. Returns true when a key action was delivered
 // this tick (so the caller can refresh the auto-sleep inactivity timer).
 bool loop();
+
+// Transient status-bar note mirroring bleturner::linkNote ("read once; next page
+// turn returns the title slot to chapter/book title"). Never causes periodic redraws.
+enum class LinkNote : uint8_t { None = 0, Listening = 1, Linked = 2 };
+LinkNote linkNote();
+void acknowledgeLinkNote();
 
 }  // namespace airkan_remote
