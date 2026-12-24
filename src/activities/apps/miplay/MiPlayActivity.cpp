@@ -579,7 +579,7 @@ void MiPlayActivity::drawCoverArt(const Rect& box) const {
   }
 }
 
-void MiPlayActivity::render() {
+void MiPlayActivity::render(RenderLock&&) {
   if (optionPopup.processRender(renderer, mappedInput)) return;
 
   renderer.clearScreen();
