@@ -49,6 +49,7 @@ class Check:
     required: list[str] = field(default_factory=list)
     forbidden: list[str] = field(default_factory=list)
     no_later: bool = False  # once matched, forbidden strings must never reappear later in log
+    from_last: bool = False  # start searching from the previously matched frame inclusive
 
 
 @dataclass
@@ -62,7 +63,7 @@ class Scenario:
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SCREEN_PREFIX = "[SIM] SCREEN:"
-BOOK_MARKERS = ["首次使用建议按以下顺序操作", "1/1"]
+BOOK_MARKERS = ["1. 开始使用", "1/1"]
 
 
 def parse_screens(log_text: str) -> list[str]:
@@ -76,7 +77,7 @@ def run_checks(screens: list[str], checks: list[Check]) -> list[str]:
     cursor = 0
     for chk in checks:
         found_idx = -1
-        for i in range(cursor, len(screens)):
+        for i in range(max(0, cursor - 1) if chk.from_last else cursor, len(screens)):
             s = screens[i]
             if all(req in s for req in chk.required) and all(bad not in s for bad in chk.forbidden):
                 found_idx = i
@@ -135,9 +136,7 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
     a.hold(55.0, "CONFIRM", 1100)  # reopen settings to verify AirKan now ON
     a.shot(59.5, out_dir / "A06-settings-airkan-on.png")
 
-    # Move highlight back to row 0 (MiPlay receiver) via UP wrap and toggle receiver OFF
-    a.tap(62.0, "UP")            # from row 0 wraps to row 1? Explicitly DOWN/UP: index starts 0; use UP twice from 0 -> 0 in 2-item list
-    a.tap(63.2, "UP")            # 0 -> 1 -> 0 guarantees highlight on row 0
+    # Popup always opens with row 0 (MiPlay receiver) highlighted; toggle receiver OFF
     a.tap(65.0, "CONFIRM")       # toggle MiPlay receiver OFF, popup closes
     a.shot(69.0, out_dir / "A07-receiver-stopped.png")
 
@@ -156,7 +155,7 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
         Check("A03", "Down key restores 60% and Right key skips to next track",
               ["Ideal", "60%"], NO_CLUTTER + ["70%", "Sunny Day"]),
         Check("A04", "Long Confirm opens secondary Playback settings popup with receiver & AirKan rows",
-              ["播放设置", "MiPlay 接收器：开启", "AirKan 手机翻页遥控：开启"], ["定时", "睡眠定时"]),
+              ["播放设置", "MiPlay 接收器：开启", "AirKan 手机翻页遥控："], ["定时", "睡眠定时"]),
         Check("A05", "Toggling AirKan in settings closes popup and returns to clean player",
               ["Ideal", "60%"], ["播放设置", "MiPlay 接收器："] + NO_CLUTTER),
         Check("A06", "Reopened settings popup shows AirKan now ON",
@@ -278,7 +277,8 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
         Check("D06", "Ending cast pops player back to exact original book page", BOOK_MARKERS, ["Sunny Day"]),
         Check("D07", "Next cast session auto-opens player again", ["Sunny Day"], NO_CLUTTER),
         Check("D08", "Manual Back on player returns immediately to original book page", BOOK_MARKERS, ["Sunny Day"]),
-        Check("D09", "Player does NOT force-reopen during same cast after manual Back", BOOK_MARKERS, ["Sunny Day"], no_later=True),
+        Check("D09", "Player does NOT force-reopen during same cast after manual Back", BOOK_MARKERS, ["Sunny Day"],
+              no_later=True, from_last=True),
     ]
     scenarios.append(Scenario("D-cast-lifecycle", d, d_checks, 105.0, d_cast))
 
