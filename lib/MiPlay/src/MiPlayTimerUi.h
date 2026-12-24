@@ -75,7 +75,7 @@ inline const char* playStateValueStr() {
 inline void formatSleepTimerCompact(char* buf, size_t bufSize) {
   const uint32_t remSec = sleepTimerRemainingSec();
   if (remSec == 0 || sleepTimerMinutes() == 0) {
-    snprintf(buf, bufSize, "%s: %s", I18N.get(StrId::STR_MIPLAY_TIMER), I18N.get(StrId::STR_STATE_OFF));
+    snprintf(buf, bufSize, "%s %s", I18N.get(StrId::STR_MIPLAY_TIMER), I18N.get(StrId::STR_STATE_OFF));
   } else {
     const uint32_t minsUp = (remSec + 59) / 60;
     snprintf(buf, bufSize, "%s %umin", I18N.get(StrId::STR_MIPLAY_TIMER), static_cast<unsigned>(minsUp));

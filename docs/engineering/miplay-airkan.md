@@ -25,7 +25,8 @@ Both features are compiled **only** when explicitly enabled:
   - Progress bar with left current time and right total duration (refreshed on a 5 s position bucket, minimum 900 ms between ordinary refreshes).
   - Large inverted Play/Pause button flanked by Prev / Next buttons (all touchable).
   - Volume bar with `-` / `+` touch buttons and on/off touch buttons for MiPlay and AirKan.
-- **Physical shortcuts**: Confirm = play/pause (or start receiver when stopped), Left/Right = previous/next track, Up/Down or PageForward/PageBack = volume +5/-5, Back = return to `Apps` **without stopping playback**.
+- **Physical shortcuts** (important: `BoardConfig` for `WAVESHARE_EPAPER_397` sets `NO_TOUCH`, so hardware and simulator run button-only): Confirm = play/pause (or start receiver when stopped), Left/Right = previous/next track, Up/Down or PageForward/PageBack = volume +5/-5, Back = return to `Apps` **without stopping playback**.
+- **Long-press shortcuts** (700 ms; `wasLongPressed` suppresses the release edge so short-press never double-fires): long `Confirm` = cycle music sleep timer (Off -> 15 -> 30 -> 45 -> 60 min), long `Up` = AirKan ON/OFF, long `Down` = start/stop MiPlay receiver.
 
 ### Borrowed from other e-ink reader systems
 

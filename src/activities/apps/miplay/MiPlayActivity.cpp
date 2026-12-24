@@ -322,6 +322,28 @@ void MiPlayActivity::loop() {
 #endif
   };
 
+  // Button-only shortcuts (the WAVESHARE_EPAPER_397 profile sets NO_TOUCH, so
+  // touch callbacks never fire on hardware or simulator; touch chips below are
+  // a bonus on touch builds). wasLongPressed suppresses the matching release.
+  if (mappedInput.wasLongPressed(Button::Confirm, 700)) {
+    miplay::setSleepTimerMinutes(miplay::nextSleepTimerMinutes());
+    dirty = true;
+  }
+  if (mappedInput.wasLongPressed(Button::Up, 700)) {
+    toggleAirkan();
+    dirty = true;
+  }
+  if (mappedInput.wasLongPressed(Button::Down, 700)) {
+    if (miplay::running()) {
+      miplay::stop();
+      wifiConnecting_ = false;
+      noticeStrId_ = StrId::STR_NONE_OPT;
+    } else {
+      beginStartMiPlay();
+    }
+    dirty = true;
+  }
+
   if (mappedInput.wasReleased(Button::Confirm)) {
     if (!miplay::running()) {
       beginStartMiPlay();
@@ -659,9 +681,9 @@ void MiPlayActivity::render(RenderLock&&) {
   timerToggleRect_ = Rect(contentX + (thirdW + 10) * 2, y, contentW - (thirdW + 10) * 2, toggleH);
 
   char mpBtn[64];
-  snprintf(mpBtn, sizeof(mpBtn), "MiPlay: %s", miplay::running() ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF));
+  snprintf(mpBtn, sizeof(mpBtn), "MiPlay %s", miplay::running() ? tr(STR_STATE_ON) : tr(STR_STATE_OFF));
   char akBtn[64];
-  snprintf(akBtn, sizeof(akBtn), "AirKan: %s", akRunning ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF));
+  snprintf(akBtn, sizeof(akBtn), "AirKan %s", akRunning ? tr(STR_STATE_ON) : tr(STR_STATE_OFF));
   char tmBtn[64];
   miplay::formatSleepTimerCompact(tmBtn, sizeof(tmBtn));
 
@@ -671,7 +693,9 @@ void MiPlayActivity::render(RenderLock&&) {
   for (int i = 0; i < 3; ++i) {
     renderer.drawRect(btns[i].x, btns[i].y, btns[i].width, btns[i].height, 2, true);
     if (on3[i]) renderer.fillRect(btns[i].x, btns[i].y, 4, btns[i].height, true);
-    renderer.drawText(UI_12_FONT_ID, btns[i].x + 10, btns[i].y + (toggleH - lineH12) / 2, labels3[i]);
+    const int tw = renderer.getTextWidth(UI_12_FONT_ID, labels3[i]);
+    const int tx = btns[i].x + std::max(6, (btns[i].width - tw) / 2);
+    renderer.drawText(UI_12_FONT_ID, tx, btns[i].y + (toggleH - lineH12) / 2, labels3[i]);
   }
 
   // Bottom hints: Back returns to Apps while music keeps playing in background.
