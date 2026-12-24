@@ -72,15 +72,16 @@ jobs:
           set -e
           SDL_RENDER_DRIVER=software \
           CROSSPOINT_SIM_SCREEN_TEXT=1 \
-          CROSSPOINT_SIM_INPUT_SCRIPT="1200:CONFIRM;4500:SHOT:/tmp/sim-home.bmp;6500:QUIT" \
+          CROSSPOINT_SIM_INPUT_SCRIPT="3000:CONFIRM;5200:SHOT:/tmp/sim-home.bmp;6000:DOWN;6500:DOWN;7000:CONFIRM;9500:SHOT:/tmp/sim-transfer.bmp;11000:QUIT" \
           CROSSPOINT_SIM_WAIT_TIMEOUT_MS=30000 \
           timeout 120 xvfb-run -a .pio/build/simulator_mishare/program
           convert /tmp/sim-home.bmp /tmp/sim-home.png
-          ls -lh /tmp/sim-home.png
+          convert /tmp/sim-transfer.bmp /tmp/sim-transfer.png
+          ls -lh /tmp/sim-*.png
 
-      - name: Upload simulator screenshot
+      - name: Upload simulator screenshots
         uses: actions/upload-artifact@v4
         with:
           name: crossmux-simulator-ui
-          path: /tmp/sim-home.png
+          path: /tmp/sim-*.png
           if-no-files-found: error
