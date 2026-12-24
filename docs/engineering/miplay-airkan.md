@@ -19,11 +19,13 @@ Both features are compiled **only** when explicitly enabled:
 
 - **Entry**: Home / launcher `Apps` tab -> **MiPlay**.
 - Opening MiPlay automatically joins the last used (or first saved) home Wi-Fi STA network; if none is reachable within 20 s, the system Wi-Fi picker opens. When MiShare hotspot transfer is active, MiPlay refuses to start and shows a hint instead.
-- **Menu rows** (Up/Down + Confirm, or touch):
-  1. Start / Stop MiPlay receiver.
-  2. Play / Pause (sends receiver control back to the phone and gates the PCM ring).
-  3. AirKan toggle (persists preference and starts/stops Wi-Fi remote service).
-- **Physical shortcuts**: Left/Right = previous/next track, PageBack/PageForward = volume -5/+5, Back = return to `Apps` **without stopping playback**.
+- **Playback interface** (modeled after the original speaker's LVGL player in `lvgl_port_ui.c`):
+  - Static album cover (HTTP/HTTPS JPEG or PNG `coverUrl` downloaded in a worker task and converted to a 1-bit dithered BMP on SD via `JpegToBmpConverter`/`PngToBmpConverter`) or a static vinyl fallback disc; static tonearm overlay whose angle changes only between `Playing` and `Paused/Stopped`. **No cover rotation or animation** (e-ink friendly).
+  - Centered song title (`NOTOSANS_18` bold) + artist/album line.
+  - Progress bar with left current time and right total duration (refreshed on a 5 s position bucket, minimum 900 ms between ordinary refreshes).
+  - Large inverted Play/Pause button flanked by Prev / Next buttons (all touchable).
+  - Volume bar with `-` / `+` touch buttons and on/off touch buttons for MiPlay and AirKan.
+- **Physical shortcuts**: Confirm = play/pause (or start receiver when stopped), Left/Right = previous/next track, Up/Down or PageForward/PageBack = volume +5/-5, Back = return to `Apps` **without stopping playback**.
 - **Background listening**: leaving `MiPlayActivity` keeps music and AirKan running. While `miplay::isPlaying()` is true, `main.cpp` blocks both automatic deep sleep and idle CPU frequency downscaling. Deep sleep or explicit MiShare start cleanly stops MiPlay and AirKan first.
 - **Mutual exclusion**: MiShare uses its own softAP + BLE discovery and takes exclusive ownership of Wi-Fi/BLE radios. Starting MiShare stops MiPlay/AirKan; starting MiPlay/AirKan via Wi-Fi STA stops BLE page-turner radio through `NetworkStartup::setMode(renderer, WIFI_STA)`.
 - **Sound feedback coexistence**: `HalAudioOutput::musicActive` suppresses `SoundFeedback` key beeps and shutdown power-cut while music PCM streaming is active.

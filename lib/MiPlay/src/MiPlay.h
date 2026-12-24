@@ -29,6 +29,8 @@ struct Snapshot {
   char title[128] = {};
   char artist[128] = {};
   char album[128] = {};
+  char coverUrl[640] = {};      // http(s) album art URL (data: URIs filtered out)
+  uint32_t coverRev = 0;        // bumped whenever coverUrl changes
   char ssid[33] = {};
   char ip[24] = {};
 };

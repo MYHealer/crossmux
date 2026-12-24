@@ -189,6 +189,8 @@ bool start() {
   memset(shared::snap.title, 0, sizeof(shared::snap.title));
   memset(shared::snap.artist, 0, sizeof(shared::snap.artist));
   memset(shared::snap.album, 0, sizeof(shared::snap.album));
+  shared::snap.coverUrl[0] = '\0';
+  shared::snap.coverRev++;
   shared::snap.positionMs = 0;
   shared::snap.durationMs = 0;
   shared::snap.state = PlayState::Stopped;

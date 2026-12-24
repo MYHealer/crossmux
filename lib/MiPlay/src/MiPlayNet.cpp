@@ -893,10 +893,11 @@ struct MediaEvent {
   char title[128] = {};
   char artist[128] = {};
   char album[128] = {};
+  char coverUrl[640] = {};
   int64_t durationMs = -1;
   int64_t positionMs = -1;
   int wireState = -1;       // 0 stopped, 2 playing, 3 paused
-  bool hasTitle = false, hasArtist = false, hasAlbum = false;
+  bool hasTitle = false, hasArtist = false, hasAlbum = false, hasCoverUrl = false;
   bool hasDuration = false, hasPosition = false, hasState = false;
 };
 
@@ -923,6 +924,11 @@ void applyMediaField(MediaEvent& ev, const char* name, bool isInt, uint64_t intV
   } else if (nameIs(name, "mAlbum", "album", nullptr) && isStr && strVal && strVal[0]) {
     snprintf(ev.album, sizeof(ev.album), "%s", strVal);
     ev.hasAlbum = true;
+  } else if ((nameIs(name, "mCoverUrl", "coverUrl", "cover") || nameIs(name, "mArt", "artwork", "artworkUrl") ||
+              nameIs(name, "albumArt", "albumArtURI", "albumArtUrl") || nameIs(name, "cover_url", "art", nullptr)) &&
+             isStr && strVal && strncmp(strVal, "http", 4) == 0) {
+    snprintf(ev.coverUrl, sizeof(ev.coverUrl), "%s", strVal);
+    ev.hasCoverUrl = true;
   } else if ((nameIs(name, "mDuration", "duration", "durationMs") || strcmp(name, "duration_ms") == 0) &&
              (isInt || isStr)) {
     ev.durationMs = isStr ? strtoll(strVal, nullptr, 10) : static_cast<int64_t>(intVal);
@@ -1021,7 +1027,7 @@ bool parseMediaInfoEx(const uint8_t* payload, size_t plen, MediaEvent& ev) {
   const size_t end = off + objLen;
   bool any = false;
   char name[64];
-  char strBuf[256];
+  char strBuf[640];
   while (off < end) {
     uint8_t type = 0;
     uint64_t iv = 0;
@@ -1031,7 +1037,7 @@ bool parseMediaInfoEx(const uint8_t* payload, size_t plen, MediaEvent& ev) {
       return false;
     }
     applyMediaField(ev, name, isInt, iv, isStr, strBuf);
-    if (ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasState || ev.hasDuration || ev.hasPosition) any = true;
+    if (ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition) any = true;
   }
   return any;
 }
@@ -1046,12 +1052,12 @@ bool parseNotifyPayload(const uint8_t* payload, size_t plen, MediaEvent& ev) {
   uint8_t type = 0;
   uint64_t iv = 0;
   bool isInt = false, isStr = false;
-  char strBuf[256];
+  char strBuf[640];
   if (!opackReadValue(payload, plen, off, type, iv, isInt, strBuf, sizeof(strBuf), isStr)) return false;
   const bool rootRecognized = (wireToPlayerState(0) >= 0);  // always apply field below
   (void)rootRecognized;
   applyMediaField(ev, root, isInt, iv, isStr, strBuf);
-  bool any = ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasState || ev.hasDuration || ev.hasPosition;
+  bool any = ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition;
 
   while (off < plen) {
     char name[64];
@@ -1061,7 +1067,7 @@ bool parseNotifyPayload(const uint8_t* payload, size_t plen, MediaEvent& ev) {
     }
     applyMediaField(ev, name, isInt, iv, isStr, strBuf);
   }
-  any = ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasState || ev.hasDuration || ev.hasPosition;
+  any = ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition;
   return any;
 }
 
@@ -1236,26 +1242,34 @@ bool parseSetMediaInfoJson(const uint8_t* payload, size_t plen, MediaEvent& ev, 
   static const char* const titleKeys[] = {"\"mTitle\"", "\"title\"", "\"songName\"", "\"mSongName\"", nullptr};
   static const char* const artistKeys[] = {"\"mArtist\"", "\"artist\"", "\"singer\"", "\"artistName\"", nullptr};
   static const char* const albumKeys[] = {"\"mAlbum\"", "\"album\"", nullptr};
+  static const char* const coverKeys[] = {"\"mCoverUrl\"", "\"coverUrl\"", "\"cover\"", "\"mArt\"", "\"artwork\"",
+                                           "\"artworkUrl\"", "\"albumArt\"", "\"albumArtURI\"", "\"albumArtUrl\"",
+                                           "\"cover_url\"", "\"art\"", nullptr};
   static const char* const durKeys[] = {"\"mDuration\"", "\"duration\"", "\"durationMs\"", "\"duration_ms\"", nullptr};
   static const char* const posKeys[] = {"\"mPosition\"", "\"position\"", "\"positionMs\"", "\"position_ms\"", nullptr};
   static const char* const devStateKeys[] = {"\"mDeviceState\"", "\"deviceState\"", "\"setState\"", "\"mediaState\"", "\"playState\"", "\"state\"", nullptr};
 
   bool ok = false;
-  char* v = static_cast<char*>(malloc(256));
+  char* v = static_cast<char*>(malloc(640));
   if (v) {
-    if (jsonCopyAliases(json, titleKeys, v, 256) && v[0]) {
+    if (jsonCopyAliases(json, titleKeys, v, 640) && v[0]) {
       snprintf(ev.title, sizeof(ev.title), "%s", v);
       ev.hasTitle = true;
       ok = true;
     }
-    if (jsonCopyAliases(json, artistKeys, v, 256) && v[0]) {
+    if (jsonCopyAliases(json, artistKeys, v, 640) && v[0]) {
       snprintf(ev.artist, sizeof(ev.artist), "%s", v);
       ev.hasArtist = true;
       ok = true;
     }
-    if (jsonCopyAliases(json, albumKeys, v, 256) && v[0]) {
+    if (jsonCopyAliases(json, albumKeys, v, 640) && v[0]) {
       snprintf(ev.album, sizeof(ev.album), "%s", v);
       ev.hasAlbum = true;
+      ok = true;
+    }
+    if (jsonCopyAliases(json, coverKeys, v, 640) && strncmp(v, "http", 4) == 0) {
+      snprintf(ev.coverUrl, sizeof(ev.coverUrl), "%s", v);
+      ev.hasCoverUrl = true;
       ok = true;
     }
     free(v);
@@ -1285,6 +1299,7 @@ bool parseSetMediaInfoJson(const uint8_t* payload, size_t plen, MediaEvent& ev, 
           if (sub.hasTitle && !ev.hasTitle) { memcpy(ev.title, sub.title, sizeof(ev.title)); ev.hasTitle = true; }
           if (sub.hasArtist && !ev.hasArtist) { memcpy(ev.artist, sub.artist, sizeof(ev.artist)); ev.hasArtist = true; }
           if (sub.hasAlbum && !ev.hasAlbum) { memcpy(ev.album, sub.album, sizeof(ev.album)); ev.hasAlbum = true; }
+          if (sub.hasCoverUrl && !ev.hasCoverUrl) { snprintf(ev.coverUrl, sizeof(ev.coverUrl), "%s", sub.coverUrl); ev.hasCoverUrl = true; }
           if (sub.hasDuration && !ev.hasDuration) { ev.durationMs = sub.durationMs; ev.hasDuration = true; }
           if (sub.hasPosition && !ev.hasPosition) { ev.positionMs = sub.positionMs; ev.hasPosition = true; }
           if (sub.hasState && !ev.hasState) { ev.wireState = sub.wireState; ev.hasState = true; }
@@ -1324,9 +1339,18 @@ void applyMediaEvent(MediaEvent& ev, bool allowPlaybackStateChange, bool ignoreS
   bool stateChanged = false;
   PlayState newState = PlayState::Stopped;
   lockState();
+  if (ev.hasTitle && ev.title[0] && strcmp(snap.title, ev.title) != 0) {
+    // New track: drop the previous song's cover until its cover URL arrives.
+    snap.coverUrl[0] = '\0';
+    snap.coverRev++;
+  }
   if (ev.hasTitle && ev.title[0]) snprintf(snap.title, sizeof(snap.title), "%s", ev.title);
   if (ev.hasArtist && ev.artist[0]) snprintf(snap.artist, sizeof(snap.artist), "%s", ev.artist);
   if (ev.hasAlbum && ev.album[0]) snprintf(snap.album, sizeof(snap.album), "%s", ev.album);
+  if (ev.hasCoverUrl && ev.coverUrl[0] && strcmp(snap.coverUrl, ev.coverUrl) != 0) {
+    snprintf(snap.coverUrl, sizeof(snap.coverUrl), "%s", ev.coverUrl);
+    snap.coverRev++;
+  }
   if (ev.hasDuration && ev.durationMs > 0) snap.durationMs = ev.durationMs > 0xFFFFFFFFLL ? 0xFFFFFFFFu : static_cast<uint32_t>(ev.durationMs);
   if (ev.hasPosition && ev.positionMs >= 0) snap.positionMs = static_cast<uint64_t>(ev.positionMs);
   if (ev.hasState && allowPlaybackStateChange) {
