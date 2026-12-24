@@ -1,6 +1,6 @@
 #include "MiShare.h"
 
-#if CROSSMUX_CAP_MISHARE
+#if CROSSMUX_CAP_MISHARE && defined(ESP_PLATFORM)
 
 // Ported from Kingtous/esp32-multidrop (src/mi_share.cpp, src/mi_share_files.cpp).
 // Adaptations for CrossMux:
@@ -812,4 +812,14 @@ void loop() {
 
 }  // namespace mishare
 
+#elif CROSSMUX_CAP_MISHARE
+// Native desktop simulator: BLE/Wi-Fi/HTTPS receiver is unavailable, so the
+// capability flag still compiles the UI entry while the radio is a no-op.
+namespace mishare {
+void begin() {}
+bool start() { return false; }
+void stop() {}
+bool active() { return false; }
+void loop() {}
+}  // namespace mishare
 #endif  // CROSSMUX_CAP_MISHARE

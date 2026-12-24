@@ -40,3 +40,45 @@ jobs:
           name: crossmux-waveshare-397-mishare
           path: .pio/build/waveshare_epaper_397_mishare/*.bin
           if-no-files-found: error
+
+  simulate:
+    name: Simulate CrossMux UI (800x480)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install simulator dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libssl-dev xvfb imagemagick
+
+      - name: Install PlatformIO Core
+        run: pip install pioarduino==6.2.0
+
+      - name: Prepare platform tools
+        run: python scripts/patch_pioarduino_cache.py --prepare-platform
+
+      - name: Build desktop simulator
+        run: pio run -e simulator_mishare
+
+      - name: Launch simulator and capture screenshot
+        run: |
+          set -e
+          CROSSPOINT_SIM_INPUT_SCRIPT="6000:SHOT:/tmp/sim-home.bmp;8000:QUIT" \
+          CROSSPOINT_SIM_WAIT_TIMEOUT_MS=30000 \
+          timeout 120 xvfb-run -a .pio/build/simulator_mishare/program
+          convert /tmp/sim-home.bmp /tmp/sim-home.png
+          ls -lh /tmp/sim-home.png
+
+      - name: Upload simulator screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: crossmux-simulator-ui
+          path: /tmp/sim-home.png
+          if-no-files-found: error
