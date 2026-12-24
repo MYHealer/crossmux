@@ -20,6 +20,9 @@
 #include "apps/2048/Game2048Activity.h"
 #include "apps/AppsMenuActivity.h"
 #include "apps/airpage/AirPageActivity.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include "apps/miplay/MiPlayActivity.h"
+#endif
 #include "apps/avatar/UglyAvatarActivity.h"
 #include "apps/buddy/BuddyActivity.h"
 #include "apps/calculator/CalculatorActivity.h"
@@ -678,6 +681,9 @@ void ActivityManager::goToWoodfish() { replaceActivityWith<WoodfishActivity>(); 
 void ActivityManager::goToGame2048() { replaceActivityWith<Game2048Activity>(); }
 
 void ActivityManager::goToAirPage() { replaceActivityWith<AirPageActivity>(); }
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+void ActivityManager::goToMiPlay() { replaceActivityWith<MiPlayActivity>(); }
+#endif
 
 void ActivityManager::goToBuddy() { replaceActivityWith<BuddyActivity>(); }
 

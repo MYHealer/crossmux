@@ -157,6 +157,9 @@ class ActivityManager {
   void goToCalculator();
   void goToWoodfish();
   void goToAirPage();
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  void goToMiPlay();
+#endif
   void goToBuddy();
   void goToStandby();
   void goToGame2048();

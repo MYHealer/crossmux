@@ -20,6 +20,12 @@
 #include "MappedInputManager.h"
 #include "NetworkModeSelectionActivity.h"
 #include "NetworkStartup.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "services/AirKanRemote.h"
+#endif
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
@@ -197,6 +203,12 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
   // Release Wi-Fi and the BLE page-turner radio first, then listen in the
   // background while the user returns Home. Received books land on the SD root.
   if (mode == NetworkMode::MISHARE) {
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    miplay::stop();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+    airkan_remote::stop();
+#endif
     if (WiFi.getMode() != WIFI_MODE_NULL) {
       WiFi.disconnect(false);
       WiFi.mode(WIFI_OFF);

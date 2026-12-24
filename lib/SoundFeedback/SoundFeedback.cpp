@@ -150,6 +150,8 @@ void update(const uint8_t levelSetting, const uint8_t physicalPressedMask) {
     HalAudioOutput::setVolume(volumeForLevel(level, ACTIVE_CALIBRATION));
   }
 
+  if (HalAudioOutput::musicActive()) return;
+
   const Cue cue = cueForPhysicalMask(physicalPressedMask);
   if (level == Level::Off || cue == Cue::None || !ensureResources()) return;
 
@@ -160,7 +162,7 @@ void update(const uint8_t levelSetting, const uint8_t physicalPressedMask) {
 }
 
 void shutdown() {
-  HalAudioOutput::shutdown();
+  if (!HalAudioOutput::musicActive()) HalAudioOutput::shutdown();
   requested.store(0, std::memory_order_relaxed);
   activePcm = nullptr;
   activeLevel = Level::Off;

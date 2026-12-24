@@ -31,6 +31,9 @@ struct AppEntry {
 
 constexpr AppEntry kAppEntries[] = {
     {AppId::Library, StrId::STR_LIBRARY, UIIcon::Library, &ActivityManager::goToLibrary},
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    {AppId::MiPlay, StrId::STR_MIPLAY_TITLE, UIIcon::AirPage, &ActivityManager::goToMiPlay},
+#endif
     {AppId::FileTransfer, StrId::STR_FILE_TRANSFER, UIIcon::Transfer, &ActivityManager::goToFileTransfer},
     {AppId::OpdsBrowser, StrId::STR_OPDS_BROWSER, UIIcon::Opds, &ActivityManager::goToBrowser},
 #ifdef ENABLE_CHINESE_VERSION
