@@ -162,8 +162,8 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
               ["播放设置", "MiPlay 接收器：开启", "AirKan 手机翻页遥控：开启"], ["定时"]),
         Check("A07", "Stopping MiPlay receiver in settings closes popup back to player",
               ["60%"], ["播放设置", "MiPlay 接收器："]),
-        Check("A08", "Short Confirm restarts receiver from player screen",
-              ["Sunny Day"], NO_CLUTTER),
+        Check("A08", "Short Confirm restarts receiver from player screen (demo progress resets to 01:13)",
+              ["Ideal", "01:13", "60%"], NO_CLUTTER),
         Check("A09", "Back pops player back to Apps list",
               ["MiPlay 音乐"], ["Sunny Day", "60%"]),
     ]
