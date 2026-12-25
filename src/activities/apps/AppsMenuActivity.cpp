@@ -27,7 +27,7 @@ namespace {
 using appVisibility::appBit;
 using appVisibility::AppId;
 
-enum class AppKind : uint8_t { Open, ToggleReceiver, ToggleAirKan };
+enum class AppKind : uint8_t { Open, ToggleAirKan };
 
 struct AppEntry {
   AppId id;
@@ -41,9 +41,8 @@ constexpr AppEntry kAppEntries[] = {
     {AppId::Library, StrId::STR_LIBRARY, UIIcon::Library, &ActivityManager::goToLibrary},
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
     {AppId::MiPlay, StrId::STR_MIPLAY_TITLE, UIIcon::MiPlay, &ActivityManager::goToMiPlay},
-    {AppId::MiPlaySwitch, StrId::STR_MIPLAY_RECEIVER, UIIcon::MiPlay, nullptr, AppKind::ToggleReceiver},
 #if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
-    {AppId::AirKanSwitch, StrId::STR_AIRKAN_SHORT, UIIcon::AirPage, nullptr, AppKind::ToggleAirKan},
+    {AppId::AirKanSwitch, StrId::STR_AIRKAN_SHORT, UIIcon::AirRemote, nullptr, AppKind::ToggleAirKan},
 #endif
 #endif
 #if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
@@ -75,15 +74,10 @@ constexpr AppEntry kAppEntries[] = {
 
 constexpr int kAppCount = static_cast<int>(sizeof(kAppEntries) / sizeof(kAppEntries[0]));
 
-// Toggle rows carry their live state in the label ("MiPlay 接收器 开").
+// Toggle rows carry their live state in the label ("AirKan 遥控器 开").
 std::string appLabel(const AppEntry& entry) {
   std::string label = I18N.get(entry.titleId);
-  if (entry.kind == AppKind::ToggleReceiver) {
-#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
-    label += " ";
-    label += I18N.get(miplay::running() ? StrId::STR_MIPLAY_ON : StrId::STR_MIPLAY_OFF);
-#endif
-  } else if (entry.kind == AppKind::ToggleAirKan) {
+  if (entry.kind == AppKind::ToggleAirKan) {
     label += " ";
     label += I18N.get(receiver_switch::airkanOn() ? StrId::STR_MIPLAY_ON : StrId::STR_MIPLAY_OFF);
   }
@@ -216,12 +210,6 @@ void AppsMenuActivity::openSelected() {
   const int appIndex = getAppIndexForVisibleIndex(nav.selected);
   if (appIndex < 0) return;
   const AppEntry& entry = kAppEntries[appIndex];
-  if (entry.kind == AppKind::ToggleReceiver) {
-    receiver_switch::toggleReceiver(renderer);
-    rebuildRowItems();
-    requestUpdate();
-    return;
-  }
   if (entry.kind == AppKind::ToggleAirKan) {
 #if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
     airkan_remote::setEnabled(!airkan_remote::enabled(), &renderer);

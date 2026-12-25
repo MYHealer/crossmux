@@ -187,7 +187,8 @@ enum UIIcon {
   Blocks,
   MiPlay,
   TomatoNovel,
-  MiShare
+  MiShare,
+  AirRemote
 };
 
 // Default theme implementation (Classic Theme)

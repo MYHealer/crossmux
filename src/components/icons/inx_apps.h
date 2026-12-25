@@ -330,6 +330,35 @@ constexpr Bitmap miShareIcon() {
   return icon;
 }
 
+// AirKan remote: a phone showing up/down page-turn chevrons, with cast waves
+// radiating from its top-right corner. Same hand-drawn style as the MiPlay icon.
+constexpr Bitmap airRemoteIcon() {
+  Bitmap icon;
+  // Phone body with softened corners (segments skip the corner pixels).
+  icon.line(10, 3, 20, 3);
+  icon.line(10, 28, 20, 28);
+  icon.line(8, 5, 8, 26);
+  icon.line(22, 5, 22, 26);
+  icon.ink(9, 4);
+  icon.ink(21, 4);
+  icon.ink(9, 27);
+  icon.ink(21, 27);
+  // Up / down page-turn chevrons on the screen.
+  icon.line(12, 13, 15, 10);
+  icon.line(15, 10, 18, 13);
+  icon.line(12, 19, 15, 22);
+  icon.line(15, 22, 18, 19);
+  // Two cast waves radiating up-right from the phone's top-right corner.
+  icon.line(26, 9, 26, 7);
+  icon.line(25, 6, 24, 4);
+  icon.line(29, 12, 29, 10);
+  icon.line(28, 9, 27, 7);
+  icon.line(26, 5, 25, 3);
+  return icon;
+}
+
+inline constexpr Icon AirRemote = airRemoteIcon().data;
+
 inline constexpr Icon MiPlay = miplayIcon().data;
 inline constexpr Icon TomatoNovel = tomatoNovelIcon().data;
 inline constexpr Icon MiShare = miShareIcon().data;
@@ -386,6 +415,8 @@ constexpr const uint8_t* get(const UIIcon icon) {
       return TomatoNovel.data();
     case UIIcon::MiShare:
       return MiShare.data();
+    case UIIcon::AirRemote:
+      return AirRemote.data();
     case UIIcon::Calculator:
       return Calculator.data();
     case UIIcon::Woodfish:
