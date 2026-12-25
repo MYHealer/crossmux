@@ -1,0 +1,154 @@
+name: MiShare + MiPlay Build & Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mishare]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mishare-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ESP32 Firmware (Waveshare 3.97)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install PlatformIO Core
+        run: pip install pioarduino==6.2.0
+
+      - name: Prepare platform tools
+        run: python scripts/patch_pioarduino_cache.py --prepare-platform
+
+      - name: Build firmware
+        run: pio run -e waveshare_epaper_397_mishare_nightly
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: crossmux-waveshare-397-mishare
+          path: .pio/build/waveshare_epaper_397_mishare_nightly/*.bin
+          if-no-files-found: error
+
+  sim-build:
+    name: Build Desktop Simulator (once, shared)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install simulator dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libssl-dev
+
+      - name: Install PlatformIO Core
+        run: pip install pioarduino==6.2.0
+
+      - name: Prepare platform tools
+        run: python scripts/patch_pioarduino_cache.py --prepare-platform
+
+      - name: Build desktop simulator
+        run: pio run -e simulator_mishare
+
+      - name: Upload compiled simulator binary for downstream jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-program
+          path: .pio/build/simulator_mishare/program
+          retention-days: 1
+          if-no-files-found: error
+
+  simulate:
+    name: Capture UI Screenshots (no recompile)
+    needs: sim-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download prebuilt simulator
+        uses: actions/download-artifact@v4
+        with:
+          name: simulator-program
+          path: sim-program
+
+      - name: Install runtime libraries
+        run: |
+          chmod +x sim-program/program
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 xvfb imagemagick
+
+      - name: Launch simulator and capture screenshots
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -e
+          SDL_RENDER_DRIVER=software \
+          CROSSPOINT_SIM_SCREEN_TEXT=1 \
+          CROSSPOINT_SIM_INPUT_SCRIPT="1200:SHOT:/tmp/sim-lang.bmp;2200:CONFIRM;4500:SHOT:/tmp/sim-home.bmp;6500:RIGHT;8000:RIGHT;10500:SHOT:/tmp/sim-apps.bmp;11500:DOWN;12700:DOWN;13900:CONFIRM;17500:SHOT:/tmp/sim-miplay.bmp;18600:CONFIRM:1100;22000:SHOT:/tmp/sim-miplay-settings.bmp;23000:QUIT" \
+          CROSSPOINT_SIM_WAIT_TIMEOUT_MS=30000 \
+          timeout 150 xvfb-run -a "$GITHUB_WORKSPACE/sim-program/program"
+          for f in /tmp/sim-*.bmp; do convert "$f" "${f%.bmp}.png"; done
+          ls -lh /tmp/sim-*.png
+
+      - name: Upload simulator screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: crossmux-simulator-ui
+          path: /tmp/sim-*.png
+          if-no-files-found: error
+
+  switch-tests:
+    name: Run Automated Switch & Cast Tests (no recompile)
+    needs: sim-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Download prebuilt simulator
+        uses: actions/download-artifact@v4
+        with:
+          name: simulator-program
+          path: sim-program
+
+      - name: Install runtime libraries and test tools
+        run: |
+          chmod +x sim-program/program
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 xvfb imagemagick
+
+      - name: Run host unit tests (AirKan routing & skip debounce)
+        run: |
+          g++ -std=gnu++17 -O2 -Wall -Wextra \
+            -Ilib/AirKanSdk/src -Isrc/services -Ilib/MiPlay/src \
+            scripts/tests/airkan_router_unit_test.cpp -o /tmp/airkan_router_unit_test
+          /tmp/airkan_router_unit_test
+
+      - name: Run functional switch and casting lifecycle tests
+        run: |
+          python3 scripts/tests/sim_switch_tests.py \
+            --program "$GITHUB_WORKSPACE/sim-program/program" \
+            --out-dir /tmp/sim-switch-test-results
+
+      - name: Upload switch test screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-switch-test-results
+          path: /tmp/sim-switch-test-results
+          if-no-files-found: warn

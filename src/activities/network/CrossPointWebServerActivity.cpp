@@ -9,12 +9,23 @@
 #include <Memory.h>
 #include <WiFi.h>
 
+#if CROSSMUX_CAP_MISHARE
+#include <BlePageTurner.h>
+#include <MiShare.h>
+#endif
+
 #include <algorithm>
 #include <cstddef>
 
 #include "MappedInputManager.h"
 #include "NetworkModeSelectionActivity.h"
 #include "NetworkStartup.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "services/AirKanRemote.h"
+#endif
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
@@ -162,6 +173,10 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
   } else if (mode == NetworkMode::USB_DRIVE) {
     modeName = "USB Drive";
 #endif
+#if CROSSMUX_CAP_MISHARE
+  } else if (mode == NetworkMode::MISHARE) {
+    modeName = "MiShare Book Transfer";
+#endif
   }
   LOG_DBG("WEBACT", "Network mode selected: %s", modeName);
 
@@ -179,6 +194,28 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
 #if FREEINK_CAP_USB_MSC
   if (mode == NetworkMode::USB_DRIVE) {
     activityManager.goToUsbDrive();
+    return;
+  }
+#endif
+
+#if CROSSMUX_CAP_MISHARE
+  // MiShare uses its own BLE discovery and briefly joins the phone's hotspot.
+  // Release Wi-Fi and the BLE page-turner radio first, then listen in the
+  // background while the user returns Home. Received books land on the SD root.
+  if (mode == NetworkMode::MISHARE) {
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+    miplay::stop();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+    airkan_remote::stop();
+#endif
+    if (WiFi.getMode() != WIFI_MODE_NULL) {
+      WiFi.disconnect(false);
+      WiFi.mode(WIFI_OFF);
+    }
+    bleturner::stopNow(2000);
+    mishare::start();
+    onGoHome();
     return;
   }
 #endif

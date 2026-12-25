@@ -28,8 +28,11 @@ def font_ids(directory, cjk_directory=None):
         if name.startswith(('NOTOSERIF_', 'NOTOSANS_')):
             paths += [cjk_directory / filename for filename in
                       ('notosans_cjk_12.h', 'notosans_cjk_common_intervals.h')]
-        ids[name] = sum(int.from_bytes(hashlib.sha256(path.read_bytes()).digest(), 'big')
-                        for path in paths) % (2 ** 32) - (2 ** 31)
+        # Normalize CRLF before hashing so IDs are checkout-independent
+        # (Windows working trees materialize the stored LF headers as CRLF).
+        ids[name] = sum(int.from_bytes(
+            hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).digest(), 'big')
+            for path in paths) % (2 ** 32) - (2 ** 31)
     return ids
 
 

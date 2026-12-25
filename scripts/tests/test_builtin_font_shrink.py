@@ -92,14 +92,15 @@ class BuiltinFontShrinkTest(unittest.TestCase):
                 self.assertTrue(any(pixels), (size, codepoint))
 
     def test_cjk_existing_codepoints_metrics_and_pixels_are_unchanged(self):
-        # Reviewed 2108d739 fonts, before adding the source-supported Cyrillic and № glyphs.
+        # MiSans-Regular baseline (default CJK font switched from NotoSansSC),
+        # before adding the source-supported Cyrillic and № glyphs.
         expected = {
-            8: (4014, "e36373fc0855b9210909469da3ae79f0e663370e09f5c9a8939877bf18afd426"),
-            10: (4014, "3347cf3692595c7d51fdc417c7f4a6b9397f1858581e24686047ff543a7e4c47"),
-            12: (4014, "fb493de7d327c639d0d0f91089edc15b9840077f2c438e978ea3fa84f53af102"),
-            14: (1304, "de63203dbdf416e0c165c7d006643985aac0c8c3b901e993abed5ce0e013aed0"),
-            16: (1304, "433bfae14125d63685d55eaee9742cff79816a40cf4e835c3879bfd312045d73"),
-            18: (1304, "20ff1771b3add035274ee22dea827e55de66245acf247dedd88b94074a58b6fe"),
+            8: (3929, "777d9cef8c0cf8e7b66dd53af524cefb699109d400aa30bc2bdf6f68d8287bd1"),
+            10: (3929, "f61d8bacae9f1ced80dd4a0cc0cb4225c02d2bd782b4a40018c15ae4c95b7f18"),
+            12: (3929, "7722197802c85f839d32f5e97d79bde48dd4982dfec1d046017578cb41293563"),
+            14: (1227, "80e1ae3c3b0103494a54604394cc90feaf28526ec5d8f4be201fb712e58f98a0"),
+            16: (1227, "35fcb9d7b7d6a65d4081f594e96ee641b81b3188fab7a30f06023c49a6b0961a"),
+            18: (1227, "c82cd7bb9f5166ef43d7321596eb41c535e8ded4a95df5092f98a4f16914ec01"),
         }
         for size, (count, digest) in expected.items():
             glyphs = cjk_glyphs(size)
@@ -113,17 +114,17 @@ class BuiltinFontShrinkTest(unittest.TestCase):
             self.assertEqual(fingerprint.hexdigest(), digest, f"{size}pt legacy glyphs changed")
 
     def test_common_cjk_pixels_groups_and_idempotence(self):
-        # Packed-pixel fingerprints from the reviewed, uncompressed 441a854b tree.
+        # Packed-pixel fingerprints from the MiSans-Regular baseline.
         expected = {
-            8: "b3aee0eed81fb5b65f121848446631c7c103bfd5e781880fdfb100eb37153c94",
-            10: "eddcab932438c0f79fafe814abfe67922440f78b87f0e14e8b3af7d7958e74c8",
-            12: "42e04886df7658eb2e9805a0fd30dad74ae51a819269babc252411db771f0198",
+            8: "f143c364457547013dba3056e6cb143cb2332319600ff3d87140c4402d28d502",
+            10: "05bfeeede270555172b8fb9343c00d52c495c3fc577554655d1661c6ff9caded",
+            12: "4e956ffbe656e1c2c71ff5b6248d043466f1feac38620972e4a0c94fdc5fda19",
         }
         for size, digest in expected.items():
             name = f"notosans_cjk_{size}"
             text = (FONTS / f"{name}.h").read_text()
             glyphs, packed = compress_cn.packed_glyphs(text, name)
-            self.assertEqual(len(glyphs), 4014 + len(CJK_ADDED_CODEPOINTS))
+            self.assertEqual(len(glyphs), 3929 + len(CJK_ADDED_CODEPOINTS))
             legacy = [pixels for cp, (_, pixels) in sorted(cjk_glyphs(size).items())
                       if cp not in CJK_ADDED_CODEPOINTS]
             self.assertEqual(hashlib.sha256(b"".join(legacy)).hexdigest(), digest)

@@ -43,6 +43,10 @@
 #include "KOReaderCredentialStore.h"
 #include "LcpPassphraseStore.h"
 #include "MappedInputManager.h"
+#include "services/RemoteActionDispatch.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include "activities/apps/miplay/MiPlayUiEvents.h"
+#endif
 #include "OpdsServerStore.h"
 #include "OpdsTokenStore.h"
 #include "ReadingStatsStore.h"
@@ -80,6 +84,21 @@ SET_LOOP_TASK_STACK_SIZE(24 * 1024)
 
 #if CROSSPOINT_CAP_SOUND_FEEDBACK
 #include <SoundFeedback.h>
+#endif
+
+#if CROSSMUX_CAP_MISHARE
+#include <MiShare.h>
+#endif
+
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+
+#include "NetworkStartup.h"
+#endif
+
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "services/AirKanRemote.h"
+#include "services/MiPlayReceiverControl.h"
 #endif
 
 GfxRenderer renderer(display);
@@ -398,35 +417,8 @@ bleturner::Why validateStart(const bool explicitStart, const bool afterStart) {
 }
 
 bool deliver(const bleturner::Action action) {
-  switch (action) {
-    case bleturner::Action::NextPage:
-      return activityManager.remoteTurn(true, false);
-    case bleturner::Action::PrevPage:
-      return activityManager.remoteTurn(false, false);
-    case bleturner::Action::NextChapter:
-      return activityManager.remoteTurn(true, true);
-    case bleturner::Action::PrevChapter:
-      return activityManager.remoteTurn(false, true);
-    case bleturner::Action::Up:
-      return activityManager.remoteClick(RemoteButton::Up);
-    case bleturner::Action::Down:
-      return activityManager.remoteClick(RemoteButton::Down);
-    case bleturner::Action::Left:
-      return activityManager.remoteClick(RemoteButton::Left);
-    case bleturner::Action::Right:
-      return activityManager.remoteClick(RemoteButton::Right);
-    case bleturner::Action::Confirm:
-      return activityManager.remoteClick(RemoteButton::Confirm);
-    case bleturner::Action::Back:
-      return activityManager.remoteClick(RemoteButton::Back);
-    case bleturner::Action::ReaderMenu:
-      return activityManager.remoteShortcut(true);
-    case bleturner::Action::SaveQuote:
-      return activityManager.remoteShortcut(false);
-    case bleturner::Action::None:
-      return false;
-  }
-  return false;
+  // Shared with the Wi-Fi AirKan remote (services/RemoteActionDispatch.h).
+  return remote_action::deliver(action);
 }
 
 bool yieldForRadio() { return true; }  // the reader keeps no parser alive between pages
@@ -581,6 +573,77 @@ static bool holdSleepWhileUsbPowered() {
 }
 #endif
 
+namespace {
+bool miPlayAudioActive() {
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  return miplay::isPlaying();
+#else
+  return false;
+#endif
+}
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+bool s_serialMiPlayPending = false;
+uint32_t s_serialMiPlayStartMs = 0;
+
+// Automatic casting UX:
+//   - Incoming phone cast pushes MiPlayActivity ON TOP of the current screen
+//     (underlying reader instance, page index and section stay intact in RAM).
+//   - When the casting session drops (2.5 s grace for brief reconnects), pop back
+//     to that exact page.
+//   - If user manually presses Back on the player, pop back immediately, keep
+//     music playing in background, and do NOT force-reopen until the next cast.
+bool s_castPrevActive = false;
+uint32_t s_castActiveSinceMs = 0;
+uint32_t s_castGoneSinceMs = 0;
+bool s_pushMiPlayPending = false;
+bool s_popMiPlayPending = false;
+
+void handleMiPlayCastAutomation() {
+  const auto snap = miplay::snapshot();
+  const bool castActive =
+      snap.running && snap.connected && (snap.mediaActive || snap.state == miplay::PlayState::Playing);
+  const uint32_t now = millis();
+  const bool onMusicScreen = activityManager.isCurrentActivityNamed("MiPlay");
+
+  if (!castActive) miplay_ui::suppressAutoOpenFlag() = false;  // re-arm for next cast
+  if (castActive && !s_castPrevActive) s_castActiveSinceMs = now;
+  s_castPrevActive = castActive;
+
+  if (onMusicScreen) {
+    s_pushMiPlayPending = false;
+  } else {
+    miplay_ui::autoPushedFlag() = false;
+    s_castGoneSinceMs = 0;
+  }
+  if (s_pushMiPlayPending && (onMusicScreen || !castActive)) s_pushMiPlayPending = false;
+  if (s_popMiPlayPending && !onMusicScreen) s_popMiPlayPending = false;
+
+  // Auto-open on external casting start (600 ms metadata settle).
+  if (castActive && !onMusicScreen && !s_pushMiPlayPending && !miplay_ui::suppressAutoOpenFlag() &&
+      !activityManager.requiresExclusiveStorageLoop() && s_castActiveSinceMs != 0 && now - s_castActiveSinceMs >= 600) {
+    s_pushMiPlayPending = true;
+    miplay_ui::autoPushedFlag() = true;
+    activityManager.pushMiPlay();
+  }
+
+  // Auto-exit when phone ends casting while this auto-pushed player is in front.
+  if (onMusicScreen && miplay_ui::autoPushedFlag() && !s_popMiPlayPending) {
+    if (!castActive) {
+      if (s_castGoneSinceMs == 0) s_castGoneSinceMs = now;
+      if (now - s_castGoneSinceMs >= 2500) {
+        miplay_ui::autoPushedFlag() = false;
+        s_castGoneSinceMs = 0;
+        s_popMiPlayPending = true;
+        activityManager.popActivity();
+      }
+    } else {
+      s_castGoneSinceMs = 0;
+    }
+  }
+}
+#endif
+}  // namespace
+
 // Enter deep sleep mode
 void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
@@ -621,6 +684,13 @@ void enterDeepSleep(bool fromTimeout = false) {
     // A stale Quick Resume frame must not replace the selected sleep screen during wake.
     Storage.remove(SLEEP_FRAME_FILE);
   }
+
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  miplay::stop();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::stop();
+#endif
 
   // Tear down WiFi so the modem power domain isn't held alive across deep sleep.
   // Wake from deep sleep is effectively a chip reset, so no state needs to survive.
@@ -668,6 +738,9 @@ bool setupDisplayAndFonts(bool seamless = false, bool logSdFontLoadHeap = false)
 #endif
 
   display.begin(seamless);
+#ifndef SIMULATOR
+  display.setPanelVoltageTuning(SETTINGS.panelVcomOffset, SETTINGS.panelVsh2Offset);
+#endif
 #if FREEINK_DEVICE_READPICO
   // Read Pico step 4 of 5 (see the boot-order note in setup()): the panel has
   // stepped through its own rails by now — BoardReadPico::epdPrepare/On/Off are
@@ -1032,6 +1105,12 @@ void setup() {
   // timestamps, loan-expiry checks).
   trustedtime::init();
   bleturner::begin(pageturner::host, SETTINGS.ble);
+#if CROSSMUX_CAP_MISHARE
+  mishare::begin();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::begin();
+#endif
 
   // Brightness and warmth are always restored. A normal wake starts with the
   // light off unless Restore Light on Wake is enabled; silent maintenance
@@ -1229,6 +1308,14 @@ void loop() {
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
 
+  // Idle panel power policy (mogo/ThingsOS-style): after 30 s without a
+  // refresh, shut the SSD1677's analog rails down while the page sits on
+  // screen. The next refresh re-enables them automatically. Cheap millis
+  // check; the power-down itself fires once per idle window.
+#ifndef SIMULATOR
+  display.idlePanelPowerOff(30000);
+#endif
+
 #if FREEINK_CAP_TOUCH && FREEINK_DEVICE_READPICO
   if (sdFontReloadPending) {
     sdFontReloadPending = false;
@@ -1348,13 +1435,77 @@ void loop() {
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
       }
+#if CROSSMUX_CAP_MISHARE
+      else if (cmd == "MISHARE") {
+        // The BLE page turner owns the radio; stop it before MiShare discovery.
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+        miplay::stop();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+        airkan_remote::stop();
+#endif
+        bleturner::stopNow(2000);
+        mishare::start();
+      } else if (cmd == "MISHARE_STOP") {
+        mishare::stop();
+      }
+#endif
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+      if (cmd == "MIPLAY") {
+#if CROSSMUX_CAP_MISHARE
+        mishare::stop();
+#endif
+        if (WiFi.status() == WL_CONNECTED) {
+          miplay::start();
+        } else {
+          WIFI_STORE.loadFromFile();
+          auto cred = WIFI_STORE.findCredential(WIFI_STORE.getLastConnectedSsid());
+          if (!cred) cred = WIFI_STORE.getCredentialAt(0);
+          if (cred && NetworkStartup::setMode(renderer, WIFI_STA)) {
+            WiFi.persistent(false);
+            if (cred->password.empty())
+              WiFi.begin(cred->ssid.c_str());
+            else
+              WiFi.begin(cred->ssid.c_str(), cred->password.c_str());
+            s_serialMiPlayPending = true;
+            s_serialMiPlayStartMs = millis();
+          }
+        }
+      } else if (cmd == "MIPLAY_STOP") {
+        miplay::stop();
+      }
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+      if (cmd == "AIRKAN") airkan_remote::start(&renderer);
+      if (cmd == "AIRKAN_STOP") airkan_remote::stop();
+#endif
     }
   }
+#if defined(CROSSMUX_CAP_MISHARE)
+  mishare::loop();
+#endif
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  miplay::loop();
+  handleMiPlayCastAutomation();
+  receiver_switch::pumpReceiverSwitch();
+  if (s_serialMiPlayPending) {
+    if (WiFi.status() == WL_CONNECTED) {
+      miplay::start();
+      s_serialMiPlayPending = false;
+    } else if (millis() - s_serialMiPlayStartMs >= 20000) {
+      s_serialMiPlayPending = false;
+    }
+  }
+#endif
+  bool airkanActed = false;
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkanActed = airkan_remote::loop();
+#endif
 
   // Check for any real user activity (button, touch, or tilt).
   static unsigned long lastActivityTime = millis();
   if (mappedInputManager.wasAnyPressed() || mappedInputManager.wasAnyReleased() || gpio.wasTouchActivity() ||
-      halTiltSensor.hadActivity() || remoteActed) {
+      halTiltSensor.hadActivity() || remoteActed || airkanActed) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
   }
@@ -1402,7 +1553,8 @@ void loop() {
   const bool x4ProDoubleClickEnabled = BoardConfig::isX4Pro() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
 
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
-  if (sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && millis() - lastActivityTime >= sleepTimeoutMs) {
+  if (sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && !miPlayAudioActive() &&
+      millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
     enterDeepSleep(true);
     // This should never be hit as `enterDeepSleep` calls esp_deep_sleep_start
@@ -1519,7 +1671,8 @@ void loop() {
     powerManager.setPowerSaving(false);  // Make sure we're at full performance when skipLoopDelay is requested
     yield();                             // Give FreeRTOS a chance to run tasks, but return immediately
   } else {
-    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load()) {
+    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load() &&
+        !miPlayAudioActive()) {
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
       // Sleep in short slices and wake the poll as soon as a button contact closes.

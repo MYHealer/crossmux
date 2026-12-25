@@ -511,7 +511,7 @@ void BaseTheme::drawSideScrollBar(const GfxRenderer& renderer, Rect rect, const 
   const int barY =
       rect.y + static_cast<int>((static_cast<int64_t>(rect.height - barHeight) * currentPage) / (totalPages - 1));
   const int barX = rect.x + rect.width - metrics.scrollBarRightOffset;
-  renderer.drawLine(barX, rect.y, barX, rect.y + rect.height, true);
+  renderer.fillRectDither(barX - metrics.scrollBarWidth, rect.y, metrics.scrollBarWidth, rect.height, Color::LightGray);
   renderer.fillRect(barX - metrics.scrollBarWidth, barY, metrics.scrollBarWidth, barHeight, true);
 }
 
@@ -1481,6 +1481,10 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   const int dialogH = contentHeight + innerPadding * 2;
   const int dialogX = (pageWidth - dialogW) / 2;
   const int dialogY = (pageHeight - dialogH) / 2;
+
+  // Frosted-eink backdrop (BoBoOS-style 毛玻璃): a light dither over the page
+  // behind the modal keeps context readable while letting the white card pop.
+  renderer.fillRectDither(0, 0, pageWidth, pageHeight, Color::LightGray);
 
   const int frameThickness = metrics.popupFrameThickness;
   const int frameRadius = metrics.popupCornerRadius;

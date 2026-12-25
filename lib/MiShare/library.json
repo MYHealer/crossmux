@@ -1,0 +1,7 @@
+{
+  "name": "MiShare",
+  "version": "0.1.0",
+  "description": "HyperOS Xiaomi Share (MiShare) BLE discovery + HTTPS receiver ported from Kingtous/esp32-multidrop",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

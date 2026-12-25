@@ -15,6 +15,9 @@
 #include "ClipSelectionActivity.h"
 #include "EpubReaderMenuActivity.h"
 #include "LinkNoteTitle.h"
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "AirKanNoteTitle.h"
+#endif
 #include "ProgressMapper.h"
 #include "ReaderActivity.h"
 #include "ReaderFontPreview.h"
@@ -228,6 +231,9 @@ class EpubReaderActivity final : public ReaderActivity {
   bool inputOverPage() const override { return overlay != Overlay::None || ReaderActivity::inputOverPage(); }
   // "Connecting Bluetooth…" or "Bluetooth failed" in place of the status bar title.
   mutable LinkNoteTitle linkNoteTitle;
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  mutable AirKanNoteTitle airKanNoteTitle;
+#endif
   static constexpr size_t RENDER_MIN_FREE_HEAP = 24 * 1024;
   static constexpr size_t RENDER_MIN_MAX_ALLOC = 24 * 1024;
   static constexpr int BUILD_WINDOW_AHEAD = 5;

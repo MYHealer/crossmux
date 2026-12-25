@@ -102,6 +102,16 @@ class HalDisplay {
   // Power management
   void deepSleep();
 
+  // Idle panel power policy (mogo/ThingsOS-style power optimization, ported as
+  // an independent implementation): fast-refresh paths that keep the panel's
+  // analog rails on between refreshes (0xFC/0xCC partial sequences) otherwise
+  // burn that idle current for as long as a page sits on screen. Call this
+  // from the main loop; after `timeoutMs` without panel activity the analog
+  // circuitry is shut down (RAM and grayscale state survive; the next refresh
+  // re-enables the rails and the driver handles the booster ramp). No-op on
+  // drivers without an end-of-frame power-down.
+  void idlePanelPowerOff(unsigned timeoutMs = 30000);
+
   // Access to frame buffer
   uint8_t* getFrameBuffer() const;
 
@@ -117,6 +127,9 @@ class HalDisplay {
   // to the gray region in physical panel coordinates (no-arg = full frame).
   // Call after the BW base frame is displayed and before the grayscale planes
   // are written; no-op on X4. See EInkDisplay::preconditionGrayscale.
+  // Per-module SSD1677 analog trim: signed VCOM / VSH2 offsets applied on top
+  // of every custom LUT's voltage tail. No-op on drivers without a custom LUT.
+  void setPanelVoltageTuning(int8_t vcomOffset, int8_t vsh2Offset);
   void preconditionGrayscale();
   void preconditionGrayscale(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
 
@@ -169,6 +182,9 @@ class HalDisplay {
 
  private:
   EInkDisplay einkDisplay;
+  // Millis of the last panel refresh/completion (see idlePanelPowerOff()).
+  unsigned long lastPanelActivityMs = 0;
+  void stampPanelActivity() { lastPanelActivityMs = millis(); }
 };
 
 extern HalDisplay display;

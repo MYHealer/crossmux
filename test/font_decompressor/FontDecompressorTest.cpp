@@ -90,9 +90,9 @@ extern "C" void fiFontFree(void* pointer) {
 
 TEST_F(FontDecompressorTest, AllGlyphsHotGroupAndPrewarmProduceIdenticalPackedPixels) {
   const std::pair<const EpdFontData*, uint64_t> fonts[] = {
-      {&notosans_cjk_8, 0x441fb4910e79554c},
-      {&notosans_cjk_10, 0xd87f5399d483a7a1},
-      {&notosans_cjk_12, 0x908578d024412a97},
+      {&notosans_cjk_8, 0x23991edd8108ed4e},
+      {&notosans_cjk_10, 0x1381002c4122129a},
+      {&notosans_cjk_12, 0xebe8f6f6b157ca63},
   };
   for (const auto& [data, expectedHash] : fonts) {
     uint64_t pixelHash = 14695981039346656037ull;

@@ -1,5 +1,7 @@
 #include "HalAudioOutput.h"
 
+#include <atomic>
+
 #if CROSSPOINT_CAP_SOUND_FEEDBACK
 
 #include <AudioManager.h>
@@ -17,6 +19,7 @@ constexpr unsigned long AUDIO_RAIL_SETTLE_MS = 10;
 
 AudioManager audio;
 bool initialized = false;
+std::atomic<bool> musicActiveFlag{false};
 
 bool setBoardPower(const bool enabled) {
 #if FREEINK_DEVICE_WAVESHARE_EPAPER_397
@@ -74,6 +77,9 @@ void shutdown() {
   if (!setBoardPower(false)) LOG_ERR("SND", "Failed to disable board audio power");
   initialized = false;
 }
+
+void setMusicActive(const bool active) { musicActiveFlag.store(active, std::memory_order_release); }
+bool musicActive() { return musicActiveFlag.load(std::memory_order_acquire); }
 
 }  // namespace HalAudioOutput
 

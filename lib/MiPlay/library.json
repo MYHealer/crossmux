@@ -1,0 +1,11 @@
+{
+  "name": "MiPlay",
+  "version": "0.1.0",
+  "description": "Xiaomi MiPlay audio receiver (SafetyData/RTSP/TS/AAC) ported from MYHealer/esp-miply-1.85touch, 16 kHz PCM output for CrossMux",
+  "frameworks": "arduino",
+  "build": {
+    "flags": [
+      "-DUSE_DEFAULT_STDLIB"
+    ]
+  }
+}

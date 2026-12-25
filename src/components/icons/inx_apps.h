@@ -266,6 +266,98 @@ constexpr Bitmap calculator() {
   return icon;
 }
 
+// MiShare (Xiaomi Share / 小米互传): two opposing transfer arrows forming a
+// bidirectional file-exchange loop, matching the HyperOS control-center glyph.
+constexpr Bitmap miShareIcon() {
+  Bitmap icon;
+  // Upper rightward arrow (2 px thick for e-ink legibility).
+  icon.line(5, 10, 24, 10);
+  icon.line(5, 11, 24, 11);
+  icon.line(20, 6, 25, 10);
+  icon.line(25, 10, 20, 14);
+  icon.line(20, 15, 25, 10);
+  icon.line(21, 6, 26, 10);
+  // Lower leftward arrow.
+  icon.line(26, 21, 7, 21);
+  icon.line(26, 22, 7, 22);
+  icon.line(11, 17, 6, 21);
+  icon.line(6, 21, 11, 25);
+  icon.line(11, 26, 6, 21);
+  icon.line(10, 17, 5, 21);
+  return icon;
+}
+
+// AirKan remote: a phone showing up/down page-turn chevrons, with cast waves
+// radiating from its top-right corner. Same hand-drawn style as the MiPlay icon.
+constexpr Bitmap airRemoteIcon() {
+  Bitmap icon;
+  // Phone body with softened corners (segments skip the corner pixels).
+  icon.line(10, 3, 20, 3);
+  icon.line(10, 28, 20, 28);
+  icon.line(8, 5, 8, 26);
+  icon.line(22, 5, 22, 26);
+  icon.ink(9, 4);
+  icon.ink(21, 4);
+  icon.ink(9, 27);
+  icon.ink(21, 27);
+  // Up / down page-turn chevrons on the screen.
+  icon.line(12, 13, 15, 10);
+  icon.line(15, 10, 18, 13);
+  icon.line(12, 19, 15, 22);
+  icon.line(15, 22, 18, 19);
+  // Two cast waves radiating up-right from the phone's top-right corner.
+  icon.line(26, 9, 26, 7);
+  icon.line(25, 6, 24, 4);
+  icon.line(29, 12, 29, 10);
+  icon.line(28, 9, 27, 7);
+  icon.line(26, 5, 25, 3);
+  return icon;
+}
+
+// MiPlay (Xiaomi 妙播 / music casting): a beamed double note with two cast
+// waves radiating from the upper-right corner, in crisp 1-bit line art.
+constexpr Bitmap miplayIcon() {
+  Bitmap icon;
+  for (int dy = -3; dy <= 3; ++dy) {
+    for (int dx = -3; dx <= 3; ++dx) {
+      if (dx * dx + dy * dy <= 10) {
+        icon.ink(10 + dx, 23 + dy);
+        icon.ink(21 + dx, 21 + dy);
+      }
+    }
+  }
+  icon.line(13, 23, 13, 9);
+  icon.line(24, 21, 24, 7);
+  icon.line(13, 9, 24, 7);
+  icon.line(13, 10, 24, 8);
+  icon.line(13, 11, 24, 9);
+  // Two cast waves radiating up-right from the beam.
+  icon.line(27, 14, 27, 12);
+  icon.line(26, 11, 25, 9);
+  icon.line(24, 7, 22, 5);
+  icon.line(29, 12, 29, 10);
+  icon.line(28, 9, 27, 7);
+  return icon;
+}
+
+inline constexpr Icon MiPlay = miplayIcon().data;
+
+// Official Tomato Novel icon converted to 32x32 1-bit grayscale (0 = ink,
+// MSB first) with scripts/gen_app_icons.py: 2 px margin, threshold 192.
+inline constexpr Icon TomatoNovel = {
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xE0,
+    0xFF, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xE0, 0xFF, 0xFF, 0xFF, 0xEE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0x07, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFC,
+    0x00, 0x00, 0x3F, 0xF0, 0x00, 0x00, 0x0F, 0xE0, 0x01, 0x80, 0x07, 0xC0, 0x01, 0x80, 0x03, 0xC0, 0x01, 0x80, 0x03,
+    0xC0, 0x30, 0x0C, 0x03, 0xC0, 0x30, 0x0C, 0x03, 0xC0, 0x00, 0x00, 0x03, 0xC0, 0x00, 0x00, 0x03, 0xC0, 0xC0, 0x03,
+    0x03, 0xC1, 0xE0, 0x07, 0x03, 0xE0, 0x00, 0x00, 0x07, 0xE0, 0x00, 0x00, 0x07, 0xF0, 0x00, 0x00, 0x0F, 0xF8, 0x00,
+    0x00, 0x1F, 0xFE, 0x00, 0x00, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+inline constexpr Icon AirRemote = airRemoteIcon().data;
+
+inline constexpr Icon MiShare = miShareIcon().data;
+
 inline constexpr Icon ReadingHeatmap = readingHeatmap().data;
 inline constexpr Icon ReadingProfile = readingProfile().data;
 inline constexpr Icon Achievements = achievements().data;
@@ -312,6 +404,14 @@ constexpr const uint8_t* get(const UIIcon icon) {
       return PixelSwitch.data();
     case UIIcon::AirPage:
       return AirPage.data();
+    case UIIcon::MiPlay:
+      return MiPlay.data();
+    case UIIcon::TomatoNovel:
+      return TomatoNovel.data();
+    case UIIcon::MiShare:
+      return MiShare.data();
+    case UIIcon::AirRemote:
+      return AirRemote.data();
     case UIIcon::Calculator:
       return Calculator.data();
     case UIIcon::Woodfish:

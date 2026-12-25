@@ -78,6 +78,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
       // applies it to every activity), so it lives in the Display category.
       SettingInfo::Toggle(StrId::STR_NIGHT_MODE, &CrossPointSettings::screenInverted, "screenInverted",
                           StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::SignedValue(StrId::STR_PANEL_VCOM_OFFSET, &CrossPointSettings::panelVcomOffset,
+                                {CrossPointSettings::PANEL_TRIM_MIN, CrossPointSettings::PANEL_TRIM_MAX, 1},
+                                "panelVcomOffset", StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::SignedValue(StrId::STR_PANEL_VSH2_OFFSET, &CrossPointSettings::panelVsh2Offset,
+                                {CrossPointSettings::PANEL_TRIM_MIN, CrossPointSettings::PANEL_TRIM_MAX, 1},
+                                "panelVsh2Offset", StrId::STR_CAT_DISPLAY));
   emit(
       // --- Reader ---
       // Built-in font-family entry. Replaced per-call with a registry-aware

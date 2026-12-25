@@ -13,4 +13,9 @@ bool restart(uint8_t volume);
 void setVolume(uint8_t volume);
 void shutdown();
 
+// When a streaming music session owns the speaker, physical-button feedback
+// cues must neither hijack nor power down the shared codec.
+void setMusicActive(bool active);
+bool musicActive();
+
 }  // namespace HalAudioOutput

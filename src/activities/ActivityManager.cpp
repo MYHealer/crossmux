@@ -10,6 +10,17 @@
 #include <HalPowerManager.h>
 #include <Memory.h>
 #include <VectorFontSupport.h>
+#include <WiFi.h>
+
+#if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
+#include <MiShare.h>
+#endif
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "services/AirKanRemote.h"
+#endif
 
 #include <algorithm>
 
@@ -20,6 +31,9 @@
 #include "apps/2048/Game2048Activity.h"
 #include "apps/AppsMenuActivity.h"
 #include "apps/airpage/AirPageActivity.h"
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include "apps/miplay/MiPlayActivity.h"
+#endif
 #include "apps/avatar/UglyAvatarActivity.h"
 #include "apps/buddy/BuddyActivity.h"
 #include "apps/calculator/CalculatorActivity.h"
@@ -31,6 +45,7 @@
 #ifdef ENABLE_CHINESE_VERSION
 #include "apps/weread/WeReadActivity.h"
 #endif
+#include "apps/fanqie/FanqieNovelActivity.h"
 #include "apps/gomoku/GomokuMenuActivity.h"
 #include "apps/minesweeper/MinesweeperMenuActivity.h"
 #include "apps/pixel-switch/PixelSwitchActivity.h"
@@ -678,6 +693,32 @@ void ActivityManager::goToWoodfish() { replaceActivityWith<WoodfishActivity>(); 
 void ActivityManager::goToGame2048() { replaceActivityWith<Game2048Activity>(); }
 
 void ActivityManager::goToAirPage() { replaceActivityWith<AirPageActivity>(); }
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+void ActivityManager::goToMiPlay() { pushMiPlay(); }
+void ActivityManager::pushMiPlay() { pushActivity(makeUniqueNoThrow<MiPlayActivity>(renderer, mappedInput)); }
+#endif
+
+#if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
+void ActivityManager::goToMiShare() {
+  // One-tap MiShare book transfer from the Apps grid: same sequence as the
+  // network-mode picker's MISHARE branch, without the intermediate picker.
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  miplay::stop();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::stop();
+#endif
+  if (WiFi.getMode() != WIFI_MODE_NULL) {
+    WiFi.disconnect(false);
+    WiFi.mode(WIFI_OFF);
+  }
+  bleturner::stopNow(2000);
+  mishare::start();
+  goHome();
+}
+#endif
+
+void ActivityManager::goToTomatoNovel() { replaceActivityWith<FanqieNovelActivity>(); }
 
 void ActivityManager::goToBuddy() { replaceActivityWith<BuddyActivity>(); }
 
@@ -755,6 +796,10 @@ bool ActivityManager::isRemoteReaderContext() const {
 bool ActivityManager::remoteClick(const RemoteButton button) {
   if (!isRemoteReaderContext() || RenderLock::peek() || requestedUpdate.load()) return false;
   return mappedInput.injectRemoteClick(button);
+}
+
+bool ActivityManager::isCurrentActivityNamed(const char* name) const {
+  return currentActivity && currentActivity->name == name;
 }
 
 bool ActivityManager::isForegroundHomeShown() const {
