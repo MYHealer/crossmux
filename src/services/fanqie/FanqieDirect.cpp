@@ -68,7 +68,7 @@ Error httpGet(const char* url, const char* referer, bool isMobile, std::string& 
       [](const char*, const char*) {}, status);
   if (result != WeReadHttpClient::Result::Ok) return Error::Network;
   if (status < 200 || status >= 300) {
-    LOG_WRN("FANQIE", "direct HTTP status %d", status);
+    LOG_INF("FANQIE", "direct HTTP status %d", status);
     return Error::Http;
   }
   return Error::Ok;
@@ -264,7 +264,7 @@ Error requestFull(const char* url, const char* method, const char* jsonBody,
       [](const char*, const char*) {}, status);
   if (result != WeReadHttpClient::Result::Ok) return Error::Network;
   if (status < 200 || status >= 300) {
-    LOG_WRN("FANQIE", "direct HTTP status %d", status);
+    LOG_INF("FANQIE", "direct HTTP status %d", status);
     return Error::Http;
   }
   return Error::Ok;

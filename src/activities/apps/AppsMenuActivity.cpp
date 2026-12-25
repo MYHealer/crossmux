@@ -181,12 +181,14 @@ void AppsMenuActivity::onEnter() {
 
 void AppsMenuActivity::rebuildRowItems() {
   rowItems.clear();
+  rowLabels_.clear();
   rowItems.reserve(static_cast<size_t>(getVisibleAppCount()));
   for (int visibleIndex = 0; visibleIndex < getVisibleAppCount(); ++visibleIndex) {
     const int appIndex = getAppIndexForVisibleIndex(visibleIndex);
     if (appIndex < 0) continue;
+    rowLabels_.push_back(appLabel(kAppEntries[appIndex]));
     fui::ListItem item;
-    item.label = appLabel(kAppEntries[appIndex]);
+    item.label = rowLabels_.back().c_str();
     item.icon = listIconFor(kAppEntries[appIndex].icon, 32);
     item.actionValue = static_cast<int16_t>(visibleIndex);
     rowItems.push_back(item);
@@ -211,7 +213,7 @@ void AppsMenuActivity::openSelected() {
   if (appIndex < 0) return;
   const AppEntry& entry = kAppEntries[appIndex];
   if (entry.kind == AppKind::ToggleReceiver) {
-    receiver_switch::toggleReceiver();
+    receiver_switch::toggleReceiver(renderer);
     rebuildRowItems();
     requestUpdate();
     return;

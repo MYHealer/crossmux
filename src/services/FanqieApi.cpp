@@ -65,7 +65,7 @@ Error request(const Config& cfg, const char* pathAndQuery, const char* jsonBody,
       [](const char*, const char*) {}, status);
   if (result != WeReadHttpClient::Result::Ok) return Error::Network;
   if (status < 200 || status >= 300) {
-    LOG_WRN("FANQIE", "HTTP status %d", status);
+    LOG_INF("FANQIE", "HTTP status %d", status);
     return Error::Http;
   }
   return Error::Ok;

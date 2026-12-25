@@ -39,7 +39,7 @@ void FanqieLoginActivity::poll() {
   fanqie::login::PollResult result;
   const fanqie::Error err = fanqie::login::pollLogin(qr_, result);
   if (err != fanqie::Error::Ok) {
-    LOG_WRN("FANQIE", "login poll failed: %s", fanqie::errorText(err));
+    LOG_INF("FANQIE", "login poll failed: %s", fanqie::errorText(err));
     if (err != fanqie::Error::Network) {
       errorText_ = fanqie::errorText(err);
       phase_ = Phase::Failed;

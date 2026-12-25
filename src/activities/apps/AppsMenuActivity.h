@@ -45,6 +45,8 @@ class AppsMenuActivity final : public UiListActivity {
   // bounded to 32 entries; dynamic storage avoids pinning the maximum in every
   // live Apps activity while keeping render allocation-free.
   std::vector<freeink::ui::ListItem> rowItems;
+  // Owns the label strings ListItem::label points into (const char* field).
+  std::vector<std::string> rowLabels_;
 
   // Toggle-row state cache for loop()-driven label refreshes.
   bool lastReceiverRunning_ = false;

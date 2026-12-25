@@ -2,6 +2,7 @@
 
 #include <WiFi.h>
 
+#include <GfxRenderer.h>
 #include <Logging.h>
 #include <MiPlay.h>
 
@@ -39,13 +40,13 @@ inline bool receiverStartedDuringWait() {
 
 // Kick off an async Wi-Fi association with the last saved credential.
 // Returns false when no credential is available.
-inline bool beginWifiAssociation() {
+inline bool beginWifiAssociation(GfxRenderer& renderer) {
   WIFI_STORE.loadFromFile();
   const std::string lastSsid = WIFI_STORE.getLastConnectedSsid();
   std::optional<WifiCredential> cred = lastSsid.empty() ? std::nullopt : WIFI_STORE.findCredential(lastSsid);
   if (!cred) cred = WIFI_STORE.getCredentialAt(0);
   if (!cred) return false;
-  if (!NetworkStartup::setMode(nullptr, WIFI_STA)) return false;
+  if (!NetworkStartup::setMode(renderer, WIFI_STA)) return false;
   WiFi.persistent(false);
   if (cred->password.empty()) {
     WiFi.begin(cred->ssid.c_str());
@@ -71,7 +72,7 @@ inline void pumpReceiverSwitch() {
     return;
   }
   if (millis() - s_pumpStartMs > 20000UL) {
-    LOG_WRN("MPSW", "Wi-Fi association timed out; receiver stays off");
+    LOG_INF("MPSW", "Wi-Fi association timed out; receiver stays off");
     WiFi.disconnect(false);
     s_pumpState = PumpState::Idle;
   }
@@ -79,7 +80,7 @@ inline void pumpReceiverSwitch() {
 
 // Toggle the receiver. Returns true when the receiver is (now) running.
 // Handles the MiShare conflict and the async Wi-Fi path.
-inline bool toggleReceiver() {
+inline bool toggleReceiver(GfxRenderer& renderer) {
 #if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
   if (!miplay::running() && mishare::active()) return false;  // radio busy with MiShare
 #endif
@@ -89,7 +90,7 @@ inline bool toggleReceiver() {
   }
 #if defined(ESP_PLATFORM)
   if (WiFi.status() == WL_CONNECTED) return miplay::start();
-  beginWifiAssociation();  // async: pumpReceiverSwitch() finishes the start
+  beginWifiAssociation(renderer);  // async: pumpReceiverSwitch() finishes the start
   return false;
 #else
   miplay::start();

@@ -459,7 +459,7 @@ void FanqieNovelActivity::loop() {
     shelf_.clear();
     const fanqie::Error err = fanqie::fetchShelf(cfg_, shelf_);
     if (err != fanqie::Error::Ok) {
-      LOG_WRN("FANQIE", "shelf fetch failed: %s", fanqie::errorText(err));
+      LOG_INF("FANQIE", "shelf fetch failed: %s", fanqie::errorText(err));
       setError(fanqie::errorText(err));
     } else {
       state_ = State::ShelfList;
@@ -510,7 +510,7 @@ void FanqieNovelActivity::loop() {
   std::string text;
   const fanqie::Error err = fanqie::fetchChapter(cfg_, item.itemId, curBook_.bookId, title, text);
   if (err != fanqie::Error::Ok) {
-    LOG_WRN("FANQIE", "chapter %d failed: %s", downloadNext_, fanqie::errorText(err));
+    LOG_INF("FANQIE", "chapter %d failed: %s", downloadNext_, fanqie::errorText(err));
     if (chapterRetryLeft_ == 0) {
       writeMeta(bookMetaPath(curBook_.bookId), downloadNext_, curBook_.title);
       char buf[160];
