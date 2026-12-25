@@ -235,7 +235,7 @@ int main() {
         self.assertEqual(hardware_environments, {
             "default", "gh_release", "gh_release_rc", "x4c", "lilygo_t5s3", "picco",
             "metalio_eink4_plus", "metalio_eink4_plus_nightly",
-            "waveshare_epaper_397_mishare",
+            "waveshare_epaper_397_mishare_nightly",
             *{
                 environment
                 for board in ("sticky", "x4pro", "papermono", "eego_a4", "murphy_m4",

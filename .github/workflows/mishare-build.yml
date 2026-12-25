@@ -32,13 +32,13 @@ jobs:
         run: python scripts/patch_pioarduino_cache.py --prepare-platform
 
       - name: Build firmware
-        run: pio run -e waveshare_epaper_397_mishare
+        run: pio run -e waveshare_epaper_397_mishare_nightly
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
           name: crossmux-waveshare-397-mishare
-          path: .pio/build/waveshare_epaper_397_mishare/*.bin
+          path: .pio/build/waveshare_epaper_397_mishare_nightly/*.bin
           if-no-files-found: error
 
   sim-build:

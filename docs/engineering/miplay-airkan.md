@@ -12,7 +12,7 @@ This document describes the incremental MiPlay (phone screen-mirror / audio cast
 
 Both features are compiled **only** when explicitly enabled:
 
-- `waveshare_epaper_397_mishare` and `simulator_mishare` set `CROSSMUX_CAP_MIPLAY=1` and `CROSSMUX_CAP_AIRKAN=1`.
+- `waveshare_epaper_397_mishare_nightly` and `simulator_mishare` set `CROSSMUX_CAP_MIPLAY=1` and `CROSSMUX_CAP_AIRKAN=1`.
 - Default `waveshare_epaper_397_nightly` does not define these macros and does not expose the MiPlay entry or link MiPlay/AirKan code. `AppId::MiPlay = 18` is unconditionally reserved so app bitmasks do not shift between builds.
 
 ## User experience

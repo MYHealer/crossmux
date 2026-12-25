@@ -315,6 +315,10 @@ void MiPlayActivity::toggleMiPlayReceiver() {
     miplay::stop();
     wifiConnecting_ = false;
     noticeStrId_ = StrId::STR_NONE_OPT;
+    // The user stopped the receiver from the player itself: from now on the
+    // player is a manually-opened screen. Without this the cast supervisor
+    // reads the drop as "phone ended casting" and pops the player 2.5 s later.
+    miplay_ui::autoPushedFlag() = false;
   } else {
     beginStartMiPlay();
   }

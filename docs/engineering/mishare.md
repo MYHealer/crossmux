@@ -8,8 +8,8 @@ HyperOS PC-mode receiver (`tandem/mtapc.py`).
 ## Build
 
 ```bash
-pio run -e waveshare_epaper_397_mishare
-pio run -e waveshare_epaper_397_mishare -t upload --upload-port COMx
+pio run -e waveshare_epaper_397_mishare_nightly
+pio run -e waveshare_epaper_397_mishare_nightly -t upload --upload-port COMx
 ```
 
 This is an **opt-in** environment derived from `waveshare_epaper_397_hardware`:
