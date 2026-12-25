@@ -165,6 +165,7 @@ class GfxRenderer {
   RenderMode renderMode;
   mutable bool absoluteGrayPlanes = false;
   bool ditherImagesInBw = false;
+  bool weakTextAA_ = false;
   Orientation orientation;
   // The loop updates this flag while the render task reads refresh policy.
   std::atomic<bool> fadingFix;
@@ -602,6 +603,11 @@ class GfxRenderer {
   // because overlay gray planes expect every gray pixel black in the base.
   void setDitherImagesInBw(bool enabled) { ditherImagesInBw = enabled; }
   bool imagesDitheredInBw() const { return ditherImagesInBw; }
+  // Weak 2-bit text AA (Metalio epd_gray_aa strategy): only the light-gray edge
+  // coverage (~85) is painted as light gray; the dark-gray tier (~170) is folded
+  // to solid black so strokes keep their weight instead of thinning out.
+  void setWeakTextAntiAliasing(bool enabled) { weakTextAA_ = enabled; }
+  bool weakTextAntiAliasing() const { return weakTextAA_; }
 
   // Tiled grayscale (X4): stream one band of a plane straight to controller RAM
   // from `scratch` (panelWidthBytes * numRows, physical rows [yStart, yStart+

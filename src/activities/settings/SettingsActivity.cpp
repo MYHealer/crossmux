@@ -3,6 +3,7 @@
 #include <BoardConfig.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
+#include <HalDisplay.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #if (FREEINK_DEVICE_MURPHY_M4 || FREEINK_CAP_HAPTIC) && !defined(SIMULATOR)
@@ -861,6 +862,7 @@ void SettingsActivity::toggleSetting(const SettingInfo& setting) {
 
   syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
   SETTINGS.saveToFile();
+  display.setPanelVoltageTuning(SETTINGS.panelVcomOffset, SETTINGS.panelVsh2Offset);
   refreshAfterSettingChange(changedValuePtr);
 }
 

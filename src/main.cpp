@@ -738,6 +738,7 @@ bool setupDisplayAndFonts(bool seamless = false, bool logSdFontLoadHeap = false)
 #endif
 
   display.begin(seamless);
+  display.setPanelVoltageTuning(SETTINGS.panelVcomOffset, SETTINGS.panelVsh2Offset);
 #if FREEINK_DEVICE_READPICO
   // Read Pico step 4 of 5 (see the boot-order note in setup()): the panel has
   // stepped through its own rails by now — BoardReadPico::epdPrepare/On/Off are

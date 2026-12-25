@@ -48,7 +48,8 @@ constexpr StrId STYLE_ROW_NAME_IDS[] = {StrId::STR_FOCUS_READING,
                                         StrId::STR_HYPHENATION_NO_PREVIEW,
                                         StrId::STR_EMBEDDED_STYLE_NO_PREVIEW,
                                         StrId::STR_FAKE_BOLD,
-                                        StrId::STR_TEXT_AA_NO_PREVIEW};
+                                        StrId::STR_TEXT_AA_NO_PREVIEW,
+                                        StrId::STR_TEXT_WEAK_AA};
 
 constexpr StrId FIRST_LINE_INDENT_IDS[] = {StrId::STR_FIRST_LINE_INDENT_AUTO, StrId::STR_FIRST_LINE_INDENT_INDENT,
                                            StrId::STR_FIRST_LINE_INDENT_NO_INDENT};
@@ -363,6 +364,9 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
           break;
         case StyleRow::AntiAliasing:
           GUI.setCheckboxRow(rowItems_[i], SETTINGS.textAntiAliasing);
+          break;
+        case StyleRow::WeakAntiAliasing:
+          GUI.setCheckboxRow(rowItems_[i], SETTINGS.textWeakAA);
           break;
         default:
           break;
@@ -727,6 +731,9 @@ void TextSettingsActivity::confirmStyleRow(int row) {
     case StyleRow::AntiAliasing:
       SETTINGS.textAntiAliasing = !SETTINGS.textAntiAliasing;
       break;
+    case StyleRow::WeakAntiAliasing:
+      SETTINGS.textWeakAA = !SETTINGS.textWeakAA;
+      break;
 
     default:
       return;
@@ -758,6 +765,8 @@ std::string TextSettingsActivity::styleValueText(int row) const {
     }
     case StyleRow::AntiAliasing:
       return SETTINGS.textAntiAliasing ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
+    case StyleRow::WeakAntiAliasing:
+      return SETTINGS.textWeakAA ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
 
     default:
       return "";

@@ -58,6 +58,7 @@ class TextSettingsActivity final : public UiTabListActivity {
     EmbeddedStyle,
     FakeBold,
     AntiAliasing,
+    WeakAntiAliasing,
     Count
   };
   static constexpr int HIDDEN_GUIDE_ROW_COUNT =

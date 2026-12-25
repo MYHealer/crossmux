@@ -204,6 +204,10 @@ void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen, 
   stampPanelActivity();
 }
 
+void HalDisplay::setPanelVoltageTuning(int8_t vcomOffset, int8_t vsh2Offset) {
+  einkDisplay.setVoltageTuning(vcomOffset, vsh2Offset);
+}
+
 void HalDisplay::preconditionGrayscale() { einkDisplay.preconditionGrayscale(); }
 
 void HalDisplay::preconditionGrayscale(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {

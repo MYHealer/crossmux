@@ -127,6 +127,9 @@ class HalDisplay {
   // to the gray region in physical panel coordinates (no-arg = full frame).
   // Call after the BW base frame is displayed and before the grayscale planes
   // are written; no-op on X4. See EInkDisplay::preconditionGrayscale.
+  // Per-module SSD1677 analog trim: signed VCOM / VSH2 offsets applied on top
+  // of every custom LUT's voltage tail. No-op on drivers without a custom LUT.
+  void setPanelVoltageTuning(int8_t vcomOffset, int8_t vsh2Offset);
   void preconditionGrayscale();
   void preconditionGrayscale(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
 
