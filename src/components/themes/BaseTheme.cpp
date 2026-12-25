@@ -511,8 +511,7 @@ void BaseTheme::drawSideScrollBar(const GfxRenderer& renderer, Rect rect, const 
   const int barY =
       rect.y + static_cast<int>((static_cast<int64_t>(rect.height - barHeight) * currentPage) / (totalPages - 1));
   const int barX = rect.x + rect.width - metrics.scrollBarRightOffset;
-  renderer.fillRectDither(barX - metrics.scrollBarWidth, rect.y, metrics.scrollBarWidth, rect.height,
-                          Color::LightGray);
+  renderer.fillRectDither(barX - metrics.scrollBarWidth, rect.y, metrics.scrollBarWidth, rect.height, Color::LightGray);
   renderer.fillRect(barX - metrics.scrollBarWidth, barY, metrics.scrollBarWidth, barHeight, true);
 }
 

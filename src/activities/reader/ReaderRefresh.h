@@ -2,9 +2,9 @@
 #include <CrossPointSettings.h>
 #include <GfxRenderer.h>
 
-#include "ReaderRefreshPolicy.h"
-
 #include <algorithm>
+
+#include "ReaderRefreshPolicy.h"
 
 namespace ReaderUtils {
 inline HalDisplay::RefreshMode consumeRefreshMode(int& pagesUntilFullRefresh, bool deferClean = false,
@@ -34,8 +34,7 @@ inline HalDisplay::RefreshMode consumeRefreshMode(int& pagesUntilFullRefresh, bo
 #endif
   const unsigned every = static_cast<unsigned>(std::max(1, SETTINGS.getRefreshFrequency()));
   const unsigned frames = every - static_cast<unsigned>(std::max(1, pagesUntilFullRefresh));
-  const bool due = pagesUntilFullRefresh <= 1 &&
-                   ReaderRefreshPolicy::periodicClean(keyboardActive, 0u, frames, every);
+  const bool due = pagesUntilFullRefresh <= 1 && ReaderRefreshPolicy::periodicClean(keyboardActive, 0u, frames, every);
   const auto mode = due ? cleanMode : HalDisplay::FAST_REFRESH;
   if (due) {
     pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
