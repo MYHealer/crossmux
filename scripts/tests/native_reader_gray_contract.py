@@ -52,6 +52,9 @@ inline void epdiyLcdCancelGrayscale16(){}
     shared=activity[activity.index('  if (renderCommitted) {',activity.index('void ReaderActivity::render(')):activity.index('\n}',activity.index('void ReaderActivity::render('))]
     shared=shared.replace('trustedtime::trustedNow()', '1003').replace('getProgressBasisPoints()', '900')
     utils=(root/'src/activities/reader/ReaderRefresh.h').read_text()
+    policy=(root/'src/activities/reader/ReaderRefreshPolicy.h').read_text()
+    policy=re.sub(r'^#pragma once\s*','',policy,flags=re.M)
+    policy=re.sub(r'^#include\s*<cstdint>\s*','',policy,flags=re.M)
     refresh=method(utils,'inline HalDisplay::RefreshMode consumeRefreshMode(')+'\n'+method(utils,'inline void displayWithRefreshCycle(')
     (work/'ReaderGrayProbe.h').write_text('''#pragma once
 #include <Logging.h>
@@ -84,6 +87,7 @@ extern "C" void __wrap_free(void* p) {
  __real_free(p);
 }
 #endif
+'''+policy+'''
 namespace ReaderUtils {
 '''+refresh+'''
 }
