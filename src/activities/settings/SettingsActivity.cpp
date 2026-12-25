@@ -862,7 +862,9 @@ void SettingsActivity::toggleSetting(const SettingInfo& setting) {
 
   syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
   SETTINGS.saveToFile();
+#ifndef SIMULATOR
   display.setPanelVoltageTuning(SETTINGS.panelVcomOffset, SETTINGS.panelVsh2Offset);
+#endif
   refreshAfterSettingChange(changedValuePtr);
 }
 
