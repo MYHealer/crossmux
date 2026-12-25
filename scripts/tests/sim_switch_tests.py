@@ -110,10 +110,6 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
 
     # ---------------- A: Pure player UI, volume, next track & settings popup toggles ----------------
     a = Timeline()
-    a.tap(4.5, "RIGHT")          # Home Tabs focus -> next tab
-    a.tap(6.5, "RIGHT")          # -> Apps tab
-    a.tap(8.5, "DOWN")           # apps list focus row 0 (书库) -> row 1 (MiPlay 音乐)
-    a.tap(11.5, "CONFIRM")       # push MiPlay player over Apps
     a.shot(17.5, out_dir / "A01-clean-player.png")
 
     a.tap(20.0, "UP")            # volume +5 -> 65%
@@ -163,20 +159,15 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
               ["60%"], ["播放设置", "MiPlay 接收器："]),
         Check("A08", "Short Confirm restarts receiver from player screen (demo progress resets to 01:13)",
               ["Ideal", "01:13", "60%"], NO_CLUTTER),
-        Check("A09", "Back pops player back to Apps list",
-              ["MiPlay 音乐"], ["Sunny Day", "60%"]),
+        Check("A09", "Back pops player back to Home",
+              ["总时长"], ["Sunny Day", "60%"]),
     ]
-    scenarios.append(Scenario("A-pure-player", a, a_checks, 110.0))
+    scenarios.append(Scenario("A-pure-player", a, a_checks, 110.0,
+                            cast_events=[(9.0, "start")]))  # cast auto-push opens the player
 
     # ---------------- B: Background music reader menu 4 music rows (no timer row) ----------------
     b = Timeline()
-    b.tap(4.5, "RIGHT")
-    b.tap(6.5, "RIGHT")
-    b.tap(8.5, "DOWN")           # apps list -> row 1 (MiPlay 音乐)
-    b.tap(11.5, "CONFIRM")       # open player; demo receiver starts
-    b.tap(16.0, "BACK")          # #1: MiPlay -> Apps (Content focus), music continues
-    b.tap(19.5, "BACK")          # #2: Apps Content -> Tabs focus
-    b.tap(23.0, "BACK")          # #3: Apps Back -> goHome() (Home, Tabs focus)
+    b.tap(16.0, "BACK")          # pop player -> Home, music keeps running
     b.shot(26.5, out_dir / "B01-home-background-music.png")
     b.tap(29.5, "DOWN")          # focus first recent book (User Guide)
     b.tap(32.5, "CONFIRM")       # open book into reader
@@ -216,7 +207,8 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
         Check("B08", "Back closes menu and returns to exact original book page",
               BOOK_MARKERS, ["40%", "定时"]),
     ]
-    scenarios.append(Scenario("B-reader-music-no-timer", b, b_checks, 125.0))
+    scenarios.append(Scenario("B-reader-music-no-timer", b, b_checks, 125.0,
+                            cast_events=[(9.0, "start")]))  # receiver runs in background
 
     # ---------------- C: Pure reading menu has zero music rows and zero timer ----------------
     c = Timeline()
