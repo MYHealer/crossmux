@@ -393,6 +393,9 @@ void InxTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, c
   const int panelX = layout.panel.x;
   const int panelY = layout.panel.y;
 
+  // Frosted-eink backdrop (BoBoOS-style 毛玻璃): a light dither over the page
+  // behind the modal keeps context readable while letting the white card pop.
+  renderer.fillRectDither(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight(), Color::LightGray);
   renderer.fillRect(panelX, panelY, panelWidth, panelHeight, false);
   const std::string shownTitle = renderer.truncatedText(UI_10_FONT_ID, title, panelWidth - 32, EpdFontFamily::BOLD);
   const int titleY = panelY + (InxOptionGeometry::headerHeight - renderer.getLineHeight(UI_10_FONT_ID)) / 2;

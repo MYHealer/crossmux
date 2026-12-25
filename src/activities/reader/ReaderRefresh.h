@@ -2,10 +2,20 @@
 #include <CrossPointSettings.h>
 #include <GfxRenderer.h>
 
+#include "ReaderRefreshPolicy.h"
+
+#include <algorithm>
+
 namespace ReaderUtils {
-inline HalDisplay::RefreshMode consumeRefreshMode(int& pagesUntilFullRefresh, bool deferClean = false) {
+inline HalDisplay::RefreshMode consumeRefreshMode(int& pagesUntilFullRefresh, bool deferClean = false,
+                                                  bool keyboardActive = false) {
   if (deferClean && pagesUntilFullRefresh <= 1) {
     // Keep the debt: the next ordinary page must still clean.
+    pagesUntilFullRefresh = 1;
+    return HalDisplay::FAST_REFRESH;
+  }
+  if (keyboardActive && pagesUntilFullRefresh <= 1) {
+    // ThingsOS policy: never spend a full clean inside a typing burst.
     pagesUntilFullRefresh = 1;
     return HalDisplay::FAST_REFRESH;
   }
@@ -22,8 +32,12 @@ inline HalDisplay::RefreshMode consumeRefreshMode(int& pagesUntilFullRefresh, bo
 #else
   const auto cleanMode = HalDisplay::HALF_REFRESH;
 #endif
-  const auto mode = (pagesUntilFullRefresh <= 1) ? cleanMode : HalDisplay::FAST_REFRESH;
-  if (pagesUntilFullRefresh <= 1) {
+  const unsigned every = static_cast<unsigned>(std::max(1, SETTINGS.getRefreshFrequency()));
+  const unsigned frames = every - static_cast<unsigned>(std::max(1, pagesUntilFullRefresh));
+  const bool due = pagesUntilFullRefresh <= 1 &&
+                   ReaderRefreshPolicy::periodicClean(keyboardActive, 0u, frames, every);
+  const auto mode = due ? cleanMode : HalDisplay::FAST_REFRESH;
+  if (due) {
     pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
   } else {
     pagesUntilFullRefresh--;

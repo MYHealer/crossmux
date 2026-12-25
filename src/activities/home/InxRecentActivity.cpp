@@ -409,20 +409,25 @@ void InxRecentActivity::drawFlow(UiScreen& screen, const Rect& content) {
   renderer.drawText(SMALL_FONT_ID, textX + progressWidth + 12,
                     progressY - (renderer.getLineHeight(SMALL_FONT_ID) - kProgressHeight) / 2, percent);
 
-  const int metricsTop = progressY + (UiHighDpiProfile::enabled ? 48 : 34);
+  const int metricsTop = progressY + (UiHighDpiProfile::enabled ? 40 : 26);
   const int metricWidth = (content.width - kPagePadding * 2 - kGap) / 2;
-  const int metricHeight = std::max(1, (content.y + content.height - metricsTop) / 2);
+  const int metricRowHeight = renderer.getLineHeight(UI_12_FONT_ID) + renderer.getLineHeight(SMALL_FONT_ID) + 14;
+  const int availableHeight = content.y + content.height - metricsTop;
+  const int rowGap = std::max(8, std::min(24, (availableHeight - metricRowHeight * 2) / 2));
+  const int firstRowY = metricsTop + std::max(0, (availableHeight - metricRowHeight * 2 - rowGap) / 2);
+  const int secondRowY = firstRowY + metricRowHeight + rowGap;
+  renderer.fillRectDither(textX, firstRowY + metricRowHeight + rowGap / 2, content.width - kPagePadding * 2, 1,
+                          Color::LightGray);
   const std::string total = stats ? ReadingStatsAnalytics::formatDurationHm(stats->totalReadingMs) : "0m";
   const std::string last = stats ? ReadingStatsAnalytics::formatDurationHm(stats->lastSessionMs) : "0m";
   char sessions[16];
   char chapter[8];
   snprintf(sessions, sizeof(sessions), "%u", stats ? static_cast<unsigned>(stats->sessions) : 0U);
   snprintf(chapter, sizeof(chapter), "%u%%", stats ? static_cast<unsigned>(stats->chapterProgressPercent) : 0U);
-  drawMetric(renderer, textX, metricsTop, total.c_str(), tr(STR_TOTAL_TIME), metricWidth);
-  drawMetric(renderer, textX + metricWidth + kGap, metricsTop, sessions, tr(STR_SESSIONS), metricWidth);
-  drawMetric(renderer, textX, metricsTop + metricHeight, last.c_str(), tr(STR_LAST_SESSION), metricWidth);
-  drawMetric(renderer, textX + metricWidth + kGap, metricsTop + metricHeight, chapter, tr(STR_CHAPTER_PROGRESS),
-             metricWidth);
+  drawMetric(renderer, textX, firstRowY, total.c_str(), tr(STR_TOTAL_TIME), metricWidth);
+  drawMetric(renderer, textX + metricWidth + kGap, firstRowY, sessions, tr(STR_SESSIONS), metricWidth);
+  drawMetric(renderer, textX, secondRowY, last.c_str(), tr(STR_LAST_SESSION), metricWidth);
+  drawMetric(renderer, textX + metricWidth + kGap, secondRowY, chapter, tr(STR_CHAPTER_PROGRESS), metricWidth);
 }
 
 void InxRecentActivity::drawGrid(UiScreen& screen, const Rect& content) {

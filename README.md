@@ -161,4 +161,16 @@ Report bugs and propose changes in [CrossMux Issues](https://github.com/0x1abin/
 
 Thanks to [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), [Inx](https://github.com/obijuankenobiii/inx), [cpr-vcodex](https://github.com/franssjz/cpr-vcodex), and their contributors, and to [diy-esp32-epub-reader](https://github.com/atomic14/diy-esp32-epub-reader) for the original inspiration.
 
+### Referenced projects and ported code
+
+The fork-specific features (Tomato Novel direct client, MiPlay / AirKan / MiShare receiver, e-ink refresh and dithering improvements) build on the following upstream work:
+
+- **Tomato Novel (番茄小说)**: [yanygm/FQWeb](https://github.com/yanygm/FQWeb) (`a_bogus` SM3/RC4 signature, PUA font maps) and [InkiChang/fanqie-KOReader](https://github.com/InkiChang/fanqie-KOReader) (passport QR login and bookshelf API flow).
+- **Xiaomi receiver stack**: [MYHealer/esp-miply-1.85touch](https://github.com/MYHealer/esp-miply-1.85touch) (MiPlay protocol), [MYHealer/airkan-sdk](https://github.com/MYHealer/airkan-sdk) (AirKan TCP remote, Apache-2.0), [Kingtous/esp32-multidrop](https://github.com/Kingtous/esp32-multidrop) (MiShare BLE discovery / HTTPS receiver), and [earlephilhower/ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio) (Helix AAC decoder).
+- **Metalio / 无名科技 (NologoTech) ecosystem**: [CloudZao/Metalio-E-INK4](https://github.com/CloudZao/Metalio-E-INK4) and [CloudZao/Metalio-E-INK4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus) (open hardware/BSP), plus community firmware projects [flowflic/ThingsOS](https://github.com/flowflic/ThingsOS) (Apache-2.0 `refresh_policy.h` predicates ported into `ReaderRefreshPolicy.h`), [chopper1026/mogo-e4p](https://github.com/chopper1026/mogo-e4p) (white-field maintenance concept), [mzhBIT/MyPaperS31](https://github.com/mzhBIT/MyPaperS31), and [BoBoOS](https://bobo.sh.creativone.cn/flash) (frosted-eink modal styling).
+- **E-ink dithering**: [zanjie1999/kindle-eink256](https://github.com/zanjie1999/kindle-eink256) / [zanjie1999/eink256](https://github.com/zanjie1999/eink256) (Floyd-Steinberg error-diffusion approach; our `FloydSteinbergDitherer` / `AtkinsonDitherer` follow the same two-row sliding-buffer design).
+- **Font**: [Xiaomi MiSans](https://hyperos.mi.com/font) is used as the built-in default CJK face (converted to 2-bit bitmap headers).
+
+Ported code keeps its original license notices (`SPDX-License-Identifier` / upstream `LICENSE` files); this repository itself remains MIT-licensed.
+
 CrossMux is not affiliated with Xteink or any device manufacturer. Upstream tools and communities are independent of this fork. See [LICENSE](./LICENSE) for the repository license.
