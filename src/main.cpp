@@ -97,6 +97,7 @@ SET_LOOP_TASK_STACK_SIZE(24 * 1024)
 
 #if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
 #include "services/AirKanRemote.h"
+#include "services/MiPlayReceiverControl.h"
 #endif
 
 GfxRenderer renderer(display);
@@ -1467,12 +1468,13 @@ void loop() {
 #endif
     }
   }
-#if CROSSMUX_CAP_MISHARE
+#if defined(CROSSMUX_CAP_MISHARE)
   mishare::loop();
 #endif
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
   miplay::loop();
   handleMiPlayCastAutomation();
+  receiver_switch::pumpReceiverSwitch();
   if (s_serialMiPlayPending) {
     if (WiFi.status() == WL_CONNECTED) {
       miplay::start();

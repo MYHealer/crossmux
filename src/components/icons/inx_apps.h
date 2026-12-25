@@ -266,6 +266,74 @@ constexpr Bitmap calculator() {
   return icon;
 }
 
+// MiPlay (music casting): a beamed double note with two cast waves in the
+// upper-right corner. Drawn programmatically so it stays crisp at 1x and 2x.
+constexpr Bitmap miplayIcon() {
+  Bitmap icon;
+  // Beamed double note: two filled heads, stems, and a thick slanted beam.
+  for (int dy = -3; dy <= 3; ++dy) {
+    for (int dx = -3; dx <= 3; ++dx) {
+      if (dx * dx + dy * dy <= 10) {
+        icon.ink(10 + dx, 23 + dy);
+        icon.ink(22 + dx, 21 + dy);
+      }
+    }
+  }
+  icon.line(13, 23, 13, 9);
+  icon.line(25, 21, 25, 7);
+  icon.line(13, 9, 25, 7);
+  icon.line(13, 10, 25, 8);
+  icon.line(13, 11, 25, 9);
+  // Two cast waves radiating from the beam's right end (approximated arcs).
+  icon.line(27, 14, 27, 12);
+  icon.line(26, 11, 25, 9);
+  icon.line(24, 7, 22, 5);
+  icon.line(23, 16, 23, 14);
+  icon.line(22, 12, 21, 10);
+  icon.line(19, 8, 18, 7);
+  return icon;
+}
+
+// Tomato Novel: a round tomato with a leafy calyx and seed dots.
+constexpr Bitmap tomatoNovelIcon() {
+  Bitmap icon;
+  icon.circle(16, 19, 9);
+  icon.ink(13, 18);
+  icon.ink(17, 21);
+  icon.ink(19, 16);
+  icon.ink(14, 22);
+  icon.ink(11, 19);
+  icon.ink(20, 20);
+  // Calyx: stem plus radiating leaves.
+  icon.line(16, 4, 16, 9);
+  icon.line(16, 7, 10, 4);
+  icon.line(16, 7, 22, 4);
+  icon.line(16, 9, 11, 8);
+  icon.line(16, 9, 21, 8);
+  icon.line(13, 10, 16, 8);
+  icon.line(19, 10, 16, 8);
+  return icon;
+}
+
+// MiShare (Xiaomi book transfer): a bold lightning bolt.
+constexpr Bitmap miShareIcon() {
+  Bitmap icon;
+  icon.line(18, 3, 11, 15);
+  icon.line(11, 15, 16, 15);
+  icon.line(16, 15, 13, 29);
+  icon.line(18, 3, 21, 3);
+  icon.line(21, 3, 14, 15);
+  icon.line(14, 15, 19, 15);
+  icon.line(19, 15, 16, 29);
+  icon.line(13, 29, 16, 29);
+  icon.line(11, 15, 14, 15);
+  return icon;
+}
+
+inline constexpr Icon MiPlay = miplayIcon().data;
+inline constexpr Icon TomatoNovel = tomatoNovelIcon().data;
+inline constexpr Icon MiShare = miShareIcon().data;
+
 inline constexpr Icon ReadingHeatmap = readingHeatmap().data;
 inline constexpr Icon ReadingProfile = readingProfile().data;
 inline constexpr Icon Achievements = achievements().data;
@@ -312,6 +380,12 @@ constexpr const uint8_t* get(const UIIcon icon) {
       return PixelSwitch.data();
     case UIIcon::AirPage:
       return AirPage.data();
+    case UIIcon::MiPlay:
+      return MiPlay.data();
+    case UIIcon::TomatoNovel:
+      return TomatoNovel.data();
+    case UIIcon::MiShare:
+      return MiShare.data();
     case UIIcon::Calculator:
       return Calculator.data();
     case UIIcon::Woodfish:

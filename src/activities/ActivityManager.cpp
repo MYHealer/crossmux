@@ -10,6 +10,17 @@
 #include <HalPowerManager.h>
 #include <Memory.h>
 #include <VectorFontSupport.h>
+#include <WiFi.h>
+
+#if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
+#include <MiShare.h>
+#endif
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+#include <MiPlay.h>
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+#include "services/AirKanRemote.h"
+#endif
 
 #include <algorithm>
 
@@ -36,6 +47,7 @@
 #endif
 #include "apps/gomoku/GomokuMenuActivity.h"
 #include "apps/minesweeper/MinesweeperMenuActivity.h"
+#include "apps/fanqie/FanqieNovelActivity.h"
 #include "apps/pixel-switch/PixelSwitchActivity.h"
 #include "apps/reading-stats/ReadingStatsActivity.h"
 #include "apps/reading-stats/ReadingStatsMenuActivity.h"
@@ -685,6 +697,28 @@ void ActivityManager::goToAirPage() { replaceActivityWith<AirPageActivity>(); }
 void ActivityManager::goToMiPlay() { pushMiPlay(); }
 void ActivityManager::pushMiPlay() { pushActivity(makeUniqueNoThrow<MiPlayActivity>(renderer, mappedInput)); }
 #endif
+
+#if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
+void ActivityManager::goToMiShare() {
+  // One-tap MiShare book transfer from the Apps grid: same sequence as the
+  // network-mode picker's MISHARE branch, without the intermediate picker.
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  miplay::stop();
+#endif
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+  airkan_remote::stop();
+#endif
+  if (WiFi.getMode() != WIFI_MODE_NULL) {
+    WiFi.disconnect(false);
+    WiFi.mode(WIFI_OFF);
+  }
+  bleturner::stopNow(2000);
+  mishare::start();
+  goHome();
+}
+#endif
+
+void ActivityManager::goToTomatoNovel() { replaceActivityWith<FanqieNovelActivity>(); }
 
 void ActivityManager::goToBuddy() { replaceActivityWith<BuddyActivity>(); }
 

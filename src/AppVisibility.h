@@ -25,7 +25,11 @@ enum class AppId : uint8_t {
   Woodfish = 16,
   Library = 17,
   MiPlay = 18,
-  Count = 19,
+  MiPlaySwitch = 19,
+  AirKanSwitch = 20,
+  TomatoNovel = 21,
+  MiShare = 22,
+  Count = 23,
 };
 
 constexpr uint32_t appBit(const AppId id) { return uint32_t{1} << static_cast<uint8_t>(id); }

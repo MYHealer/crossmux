@@ -184,7 +184,10 @@ enum UIIcon {
   Calculator,
   Woodfish,
   Usb,
-  Blocks
+  Blocks,
+  MiPlay,
+  TomatoNovel,
+  MiShare
 };
 
 // Default theme implementation (Classic Theme)

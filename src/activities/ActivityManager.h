@@ -161,6 +161,10 @@ class ActivityManager {
   void goToMiPlay();
   void pushMiPlay();
 #endif
+#if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
+  void goToMiShare();
+#endif
+  void goToTomatoNovel();
   void goToBuddy();
   void goToStandby();
   void goToGame2048();

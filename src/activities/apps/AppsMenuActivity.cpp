@@ -1,6 +1,7 @@
 #include "AppsMenuActivity.h"
 
 #include <I18n.h>
+#include <MiPlay.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -14,6 +15,8 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/inx_apps.h"
 #include "fontIds.h"
+#include "services/AirKanRemote.h"
+#include "services/MiPlayReceiverControl.h"
 
 namespace fui = freeink::ui;
 
@@ -22,18 +25,29 @@ namespace {
 using appVisibility::appBit;
 using appVisibility::AppId;
 
+enum class AppKind : uint8_t { Open, ToggleReceiver, ToggleAirKan };
+
 struct AppEntry {
   AppId id;
   StrId titleId;
   UIIcon icon;
   void (ActivityManager::*open)();
+  AppKind kind = AppKind::Open;
 };
 
 constexpr AppEntry kAppEntries[] = {
     {AppId::Library, StrId::STR_LIBRARY, UIIcon::Library, &ActivityManager::goToLibrary},
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
-    {AppId::MiPlay, StrId::STR_MIPLAY_TITLE, UIIcon::AirPage, &ActivityManager::goToMiPlay},
+    {AppId::MiPlay, StrId::STR_MIPLAY_TITLE, UIIcon::MiPlay, &ActivityManager::goToMiPlay},
+    {AppId::MiPlaySwitch, StrId::STR_MIPLAY_RECEIVER, UIIcon::MiPlay, nullptr, AppKind::ToggleReceiver},
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+    {AppId::AirKanSwitch, StrId::STR_AIRKAN_SHORT, UIIcon::AirPage, nullptr, AppKind::ToggleAirKan},
 #endif
+#endif
+#if defined(CROSSMUX_CAP_MISHARE) && CROSSMUX_CAP_MISHARE
+    {AppId::MiShare, StrId::STR_APP_MISHARE, UIIcon::MiShare, &ActivityManager::goToMiShare},
+#endif
+    {AppId::TomatoNovel, StrId::STR_APP_TOMATO, UIIcon::TomatoNovel, &ActivityManager::goToTomatoNovel},
     {AppId::FileTransfer, StrId::STR_FILE_TRANSFER, UIIcon::Transfer, &ActivityManager::goToFileTransfer},
     {AppId::OpdsBrowser, StrId::STR_OPDS_BROWSER, UIIcon::Opds, &ActivityManager::goToBrowser},
 #ifdef ENABLE_CHINESE_VERSION
@@ -58,6 +72,19 @@ constexpr AppEntry kAppEntries[] = {
 };
 
 constexpr int kAppCount = static_cast<int>(sizeof(kAppEntries) / sizeof(kAppEntries[0]));
+
+// Toggle rows carry their live state in the label ("MiPlay 接收器 开").
+std::string appLabel(const AppEntry& entry) {
+  std::string label = I18N.get(entry.titleId);
+  if (entry.kind == AppKind::ToggleReceiver) {
+    label += " ";
+    label += I18N.get(miplay::running() ? StrId::STR_MIPLAY_ON : StrId::STR_MIPLAY_OFF);
+  } else if (entry.kind == AppKind::ToggleAirKan) {
+    label += " ";
+    label += I18N.get(receiver_switch::airkanOn() ? StrId::STR_MIPLAY_ON : StrId::STR_MIPLAY_OFF);
+  }
+  return label;
+}
 
 constexpr int visibleAppCount(const uint32_t hiddenMask) {
   int count = 0;
@@ -145,6 +172,10 @@ int AppsMenuActivity::getAppIndexForVisibleIndex(const int visibleIndex) {
 
 void AppsMenuActivity::onEnter() {
   UiListActivity::onEnter();
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+  lastReceiverRunning_ = miplay::running();
+#endif
+  lastAirkanOn_ = receiver_switch::airkanOn();
   rebuildRowItems();
 }
 
@@ -155,7 +186,7 @@ void AppsMenuActivity::rebuildRowItems() {
     const int appIndex = getAppIndexForVisibleIndex(visibleIndex);
     if (appIndex < 0) continue;
     fui::ListItem item;
-    item.label = I18N.get(kAppEntries[appIndex].titleId);
+    item.label = appLabel(kAppEntries[appIndex]);
     item.icon = listIconFor(kAppEntries[appIndex].icon, 32);
     item.actionValue = static_cast<int16_t>(visibleIndex);
     rowItems.push_back(item);
@@ -177,7 +208,43 @@ Rect AppsMenuActivity::appContentRect() const {
 
 void AppsMenuActivity::openSelected() {
   const int appIndex = getAppIndexForVisibleIndex(nav.selected);
-  if (appIndex >= 0) (activityManager.*kAppEntries[appIndex].open)();
+  if (appIndex < 0) return;
+  const AppEntry& entry = kAppEntries[appIndex];
+  if (entry.kind == AppKind::ToggleReceiver) {
+    receiver_switch::toggleReceiver();
+    rebuildRowItems();
+    requestUpdate();
+    return;
+  }
+  if (entry.kind == AppKind::ToggleAirKan) {
+#if defined(CROSSMUX_CAP_AIRKAN) && CROSSMUX_CAP_AIRKAN
+    airkan_remote::setEnabled(!airkan_remote::enabled(), &renderer);
+#endif
+    rebuildRowItems();
+    requestUpdate();
+    return;
+  }
+  if (entry.open != nullptr) (activityManager.*entry.open)();
+}
+
+void AppsMenuActivity::loop() {
+  // Receiver switch: keep the label honest while Wi-Fi association completes
+  // or the service state changes from elsewhere (cast automation, player UI).
+  receiver_switch::pumpReceiverSwitch();
+  const bool receiverRunning =
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
+      miplay::running();
+#else
+      false;
+#endif
+  const bool airkanEnabled = receiver_switch::airkanOn();
+  if (receiverRunning != lastReceiverRunning_ || airkanEnabled != lastAirkanOn_ ||
+      receiver_switch::receiverStartedDuringWait()) {
+    lastReceiverRunning_ = receiverRunning;
+    lastAirkanOn_ = airkanEnabled;
+    rebuildRowItems();
+    requestUpdate();
+  }
 }
 
 void AppsMenuActivity::activateIndex(const int index) {
@@ -214,7 +281,7 @@ void AppsMenuActivity::drawIconGrid(UiScreen& screen, const Rect& rect, const in
     text.color = isSelected ? fui::Color::White : fui::Color::Black;
     screen.target().text(fui::Rect{static_cast<int16_t>(cell.x + 4), static_cast<int16_t>(iconY + iconSize + 8),
                                    static_cast<int16_t>(std::max(1, cell.width - 8)), static_cast<int16_t>(lineHeight)},
-                         I18N.get(kAppEntries[appIndex].titleId), text);
+                         appLabel(kAppEntries[appIndex]).c_str(), text);
   }
 
   GUI.drawSideScrollBar(renderer, rect, visibleCount, start, InxGridGeometry::itemsPerPage);
