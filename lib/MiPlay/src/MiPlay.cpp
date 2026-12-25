@@ -1,11 +1,13 @@
 #include "MiPlay.h"
-#include "MiPlayInternal.h"
-#include "MiPlayControlGuard.h"
-#include <cstdio>
-#include <cstdlib>
 
 #include <Arduino.h>
 #include <string.h>
+
+#include <cstdio>
+#include <cstdlib>
+
+#include "MiPlayControlGuard.h"
+#include "MiPlayInternal.h"
 
 static miplay_ctrl::TrackSkipDebouncer s_trackSkipDebouncer;
 
@@ -16,9 +18,9 @@ static miplay_ctrl::TrackSkipDebouncer s_trackSkipDebouncer;
 #include <Logging.h>
 #include <Preferences.h>
 #include <WiFi.h>
+#include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
-#include <esp_heap_caps.h>
 
 #include <atomic>
 
@@ -259,7 +261,8 @@ bool running() { return shared::running.load(std::memory_order_acquire); }
 bool isPlaying() {
   if (!shared::running.load(std::memory_order_acquire)) return false;
   shared::lockState();
-  const bool playing = (shared::snap.state == PlayState::Playing && !shared::audioPaused.load(std::memory_order_acquire));
+  const bool playing =
+      (shared::snap.state == PlayState::Playing && !shared::audioPaused.load(std::memory_order_acquire));
   shared::unlockState();
   return playing;
 }
@@ -368,7 +371,6 @@ void adjustVolume(const int delta) {
   setVolume(cur + delta);
 }
 
-
 }  // namespace miplay
 
 #else  // !ESP_PLATFORM
@@ -458,8 +460,10 @@ void loop() {
         const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
         fclose(f);
         remove(castCmdPath);
-        if (n > 0 && strstr(buf, "start") != nullptr) simSetCastActive(true);
-        else if (n > 0 && strstr(buf, "stop") != nullptr) simSetCastActive(false);
+        if (n > 0 && strstr(buf, "start") != nullptr)
+          simSetCastActive(true);
+        else if (n > 0 && strstr(buf, "stop") != nullptr)
+          simSetCastActive(false);
       }
     }
   }

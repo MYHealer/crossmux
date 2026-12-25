@@ -12,31 +12,28 @@
 // HTTPS API sequence are kept byte-for-byte compatible with the reference project.
 
 #include <ArduinoJson.h>
-#include <HalStorage.h>
 #include <HTTPClient.h>
+#include <HalStorage.h>
 #include <Logging.h>
-#include <WiFi.h>
-#include <WiFiClientSecure.h>
-
 #include <NimBLEAdvertisedDevice.h>
 #include <NimBLEAdvertising.h>
 #include <NimBLEDevice.h>
 #include <NimBLEScan.h>
-
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <esp_system.h>
 #include <esp_wifi.h>
+#include <freertos/queue.h>
+#include <freertos/task.h>
 #include <mbedtls/aes.h>
 #include <mbedtls/base64.h>
 #include <mbedtls/md5.h>
 
-#include <freertos/queue.h>
-#include <freertos/task.h>
-
 #include <algorithm>
-#include <cctype>
-#include <cstdlib>
 #include <atomic>
+#include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -84,14 +81,12 @@ bool pendingOffer = false;
 uint32_t offerReceivedAt = 0;
 uint32_t attemptedAt = 0;
 
-uint16_t readLe(const uint8_t* data) {
-  return uint16_t(data[0] | (uint16_t(data[1]) << 8));
-}
+uint16_t readLe(const uint8_t* data) { return uint16_t(data[0] | (uint16_t(data[1]) << 8)); }
 
 // Format from Tandem's HyperOS PC-mode receiver (tandem/mtapc.py).
 bool parseOffer(const uint8_t* data, size_t length, Offer& offer) {
-  if (length < 8 || readLe(data) != kCompanyId || data[3] != 0x11 || data[4] != 0 ||
-      data[5] != 0x11 || (data[6] != 0x12 && data[6] != 0x02)) {
+  if (length < 8 || readLe(data) != kCompanyId || data[3] != 0x11 || data[4] != 0 || data[5] != 0x11 ||
+      (data[6] != 0x12 && data[6] != 0x02)) {
     return false;
   }
   bool hasSender = false;
@@ -146,14 +141,24 @@ bool sameOffer(const Offer& a, const Offer& b) {
 NimBLEAdvertisementData buildDiscoveryAdvertisement() {
   constexpr uint8_t nameLength = sizeof(kDeviceName) - 1;
   const uint8_t header[] = {
-      uint8_t(kCompanyId), uint8_t(kCompanyId >> 8),
-      uint8_t(12 + nameLength), 0x11, 0, 0x11, 0x12,
+      uint8_t(kCompanyId),
+      uint8_t(kCompanyId >> 8),
+      uint8_t(12 + nameLength),
+      0x11,
+      0,
+      0x11,
+      0x12,
       uint8_t((nameLength << 4) | 3),
   };
   const uint8_t capabilities[] = {
-      0x24, uint8_t(deviceId), uint8_t(deviceId >> 8),
+      0x24,
+      uint8_t(deviceId),
+      uint8_t(deviceId >> 8),
       // Keep bit 3 of the second capability byte clear to request a 2.4 GHz hotspot.
-      0x38, 0x40, 0x04, 0x30,
+      0x38,
+      0x40,
+      0x04,
+      0x30,
   };
   uint8_t payload[sizeof(header) + nameLength + sizeof(capabilities)];
   memcpy(payload, header, sizeof(header));
@@ -261,8 +266,7 @@ class PhoneApi {
 
   void closeConnection() { fileHttp.setReuse(false); }
 
-  GetResult get(const char* endpoint, Stream& sink, const String& id = "",
-                const uint64_t* expected = nullptr) {
+  GetResult get(const char* endpoint, Stream& sink, const String& id = "", const uint64_t* expected = nullptr) {
     const auto result = getOnce(endpoint, sink, id, expected);
     if (expected && result == GetResult::ConnectionFailed) {
       // A stale keep-alive socket can close between fileinfo and file.
@@ -278,13 +282,10 @@ class PhoneApi {
     return postOn(progressTls, progressHttp, endpoint, data, response);
   }
 
-  void nextTask(uint16_t receiver, uint32_t task) {
-    query = "?user=" + String(receiver) + "&task=" + String(task);
-  }
+  void nextTask(uint16_t receiver, uint32_t task) { query = "?user=" + String(receiver) + "&task=" + String(task); }
 
  private:
-  GetResult getOnce(const char* endpoint, Stream& sink, const String& id,
-                    const uint64_t* expected) {
+  GetResult getOnce(const char* endpoint, Stream& sink, const String& id, const uint64_t* expected) {
     if (!open(fileTls, fileHttp, endpoint, id, true)) return GetResult::ResponseFailed;
     fileHttp.addHeader("Accept", "application/json");
     const char* headers[] = {"Transfer-Encoding"};
@@ -293,10 +294,8 @@ class PhoneApi {
     if (status != HTTP_CODE_OK) {
       logStatus("GET", endpoint, status, fileTls);
       closeConnection();
-      return (status == HTTPC_ERROR_CONNECTION_REFUSED ||
-              status == HTTPC_ERROR_SEND_HEADER_FAILED ||
-              status == HTTPC_ERROR_CONNECTION_LOST ||
-              status == HTTPC_ERROR_NO_HTTP_SERVER)
+      return (status == HTTPC_ERROR_CONNECTION_REFUSED || status == HTTPC_ERROR_SEND_HEADER_FAILED ||
+              status == HTTPC_ERROR_CONNECTION_LOST || status == HTTPC_ERROR_NO_HTTP_SERVER)
                  ? GetResult::ConnectionFailed
                  : GetResult::ResponseFailed;
     }
@@ -345,8 +344,7 @@ class PhoneApi {
     return GetResult::Ok;
   }
 
-  bool postOn(WiFiClientSecure& tls, HTTPClient& http, const char* endpoint,
-              JsonDocument& data, Stream* response) {
+  bool postOn(WiFiClientSecure& tls, HTTPClient& http, const char* endpoint, JsonDocument& data, Stream* response) {
     if (!open(tls, http, endpoint, "", true)) return false;
     http.addHeader("Content-Type", "application/json");
     http.addHeader("Accept", "application/json");
@@ -366,8 +364,7 @@ class PhoneApi {
     return true;
   }
 
-  bool open(WiFiClientSecure& tls, HTTPClient& http, const char* endpoint,
-            const String& id, bool reuse) {
+  bool open(WiFiClientSecure& tls, HTTPClient& http, const char* endpoint, const String& id, bool reuse) {
     // HyperOS serves a self-signed certificate on its temporary hotspot.
     tls.setInsecure();
     tls.setHandshakeTimeout(8);
@@ -378,8 +375,7 @@ class PhoneApi {
     return http.begin(tls, url.c_str());
   }
 
-  void logStatus(const char* method, const char* endpoint, int status,
-                 WiFiClientSecure& tls) {
+  void logStatus(const char* method, const char* endpoint, int status, WiFiClientSecure& tls) {
     LOG_INF("MISHARE", "%s %s -> HTTP %d", method, endpoint, status);
     if (status < 0) {
       char error[128] = {};
@@ -410,8 +406,7 @@ class Download : public Stream {
   size_t write(const uint8_t* data, size_t size) override {
     if (failed) return 0;
     if (size > expected - received) {
-      LOG_ERR("MISHARE", "file exceeded metadata size at %llu bytes",
-              static_cast<unsigned long long>(received));
+      LOG_ERR("MISHARE", "file exceeded metadata size at %llu bytes", static_cast<unsigned long long>(received));
       failed = true;
       return false;
     }
@@ -460,8 +455,8 @@ class Download : public Stream {
       written = file.write(buffer, buffered);
     }
     if (written != buffered) {
-      LOG_ERR("MISHARE", "microSD write failed at %llu bytes, wrote %u/%u",
-              static_cast<unsigned long long>(received), unsigned(written), unsigned(buffered));
+      LOG_ERR("MISHARE", "microSD write failed at %llu bytes, wrote %u/%u", static_cast<unsigned long long>(received),
+              unsigned(written), unsigned(buffered));
       failed = true;
       return false;
     }
@@ -525,8 +520,7 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
       return false;
     }
   }
-  LOG_INF("MISHARE", "receiving %s (%llu bytes)", name.c_str(),
-          static_cast<unsigned long long>(size));
+  LOG_INF("MISHARE", "receiving %s (%llu bytes)", name.c_str(), static_cast<unsigned long long>(size));
 
   char digest[33] = {};
   bool received;
@@ -556,8 +550,7 @@ bool saveFile(PhoneApi& api, JsonObjectConst info) {
   report["data"]["code"] = 5;
   report["data"]["md5"] = digest;
   report["data"]["dstpath"] = stem;
-  LOG_INF("MISHARE", "saved %s, %llu bytes", stem.c_str(),
-          static_cast<unsigned long long>(size));
+  LOG_INF("MISHARE", "saved %s, %llu bytes", stem.c_str(), static_cast<unsigned long long>(size));
   return api.post("fileverify", report);
 }
 
@@ -567,10 +560,8 @@ bool pullMiShareFiles(IPAddress server, IPAddress alternate, uint16_t receiver, 
     Metadata metadata;
     JsonDocument info;
     auto fetched = api.get("fileinfo", metadata);
-    if (batch == 0 && fetched == GetResult::ConnectionFailed &&
-        alternate != IPAddress() && alternate != server) {
-      LOG_INF("MISHARE", "retry fileinfo at advertised HTTPS host %s:9999",
-              alternate.toString().c_str());
+    if (batch == 0 && fetched == GetResult::ConnectionFailed && alternate != IPAddress() && alternate != server) {
+      LOG_INF("MISHARE", "retry fileinfo at advertised HTTPS host %s:9999", alternate.toString().c_str());
       api.setServer(alternate);
       fetched = api.get("fileinfo", metadata);
     }
@@ -611,10 +602,9 @@ bool pullMiShareFiles(IPAddress server, IPAddress alternate, uint16_t receiver, 
 bool deriveHotspotPassword(const Offer& offer, char (&password)[9]) {
   const uint8_t key[] = {0x15, 0xc8, 0x76, 0x1d, 0x9e, 0x36, 0x45, 0x6b,
                          0x9a, 0xf3, 0x5e, 0x1d, 0x08, 0x46, 0x65, 0xa5};
-  uint8_t iv[] = {0x02, 0x05, 0x0b, 0x11, 0x17, 0x1f, 0x29, 0x2f,
-                  0x3b, 0x43, 0x49, 0x53, 0x61, 0x67, 0x6d, 0x7f};
-  uint8_t block[16] = {uint8_t(offer.sender), uint8_t(offer.sender >> 8),
-                       uint8_t(offer.nonce), uint8_t(offer.nonce >> 8)};
+  uint8_t iv[] = {0x02, 0x05, 0x0b, 0x11, 0x17, 0x1f, 0x29, 0x2f, 0x3b, 0x43, 0x49, 0x53, 0x61, 0x67, 0x6d, 0x7f};
+  uint8_t block[16] = {uint8_t(offer.sender), uint8_t(offer.sender >> 8), uint8_t(offer.nonce),
+                       uint8_t(offer.nonce >> 8)};
   if (!offer.direct) memcpy(block + 4, offer.name, sizeof(offer.name));
   memset(block + 8, 8, 8);
   uint8_t encrypted[16];
@@ -642,15 +632,26 @@ void receiveTask(void*) {
   stopDiscovery();
 
   const uint8_t response[] = {
-      uint8_t(kCompanyId), uint8_t(kCompanyId >> 8),
-      0x0d, 0x11, 0, 0x11, 0x12, 0x24, uint8_t(deviceId), uint8_t(deviceId >> 8),
-      0x78, 0x13, uint8_t(offer.sender), uint8_t(offer.sender >> 8),
-      uint8_t(offer.task), uint8_t(offer.task >> 8),
+      uint8_t(kCompanyId),
+      uint8_t(kCompanyId >> 8),
+      0x0d,
+      0x11,
+      0,
+      0x11,
+      0x12,
+      0x24,
+      uint8_t(deviceId),
+      uint8_t(deviceId >> 8),
+      0x78,
+      0x13,
+      uint8_t(offer.sender),
+      uint8_t(offer.sender >> 8),
+      uint8_t(offer.task),
+      uint8_t(offer.task >> 8),
   };
   NimBLEAdvertisementData acceptAdv;
   acceptAdv.setFlags(0x06);
-  acceptAdv.setManufacturerData(
-      std::string(reinterpret_cast<const char*>(response), sizeof(response)));
+  acceptAdv.setManufacturerData(std::string(reinterpret_cast<const char*>(response), sizeof(response)));
   if (!advertise(acceptAdv)) {
     LOG_ERR("MISHARE", "cannot accept offer");
     receiving.store(false);
@@ -670,8 +671,7 @@ void receiveTask(void*) {
     return;
   }
   char ssid[24];
-  snprintf(ssid, sizeof(ssid), offer.direct ? "DIRECT-%04x" : "ap_mishare_%04x",
-           unsigned(offer.sender));
+  snprintf(ssid, sizeof(ssid), offer.direct ? "DIRECT-%04x" : "ap_mishare_%04x", unsigned(offer.sender));
   LOG_INF("MISHARE", "target SSID \"%s\", channel hint %u", ssid, unsigned(offer.channel));
 
   // Give the sender time to receive the acceptance and bring up its temporary AP.
@@ -735,9 +735,8 @@ void receiveTask(void*) {
         alternate = IPAddress(192, 168, offer.hostTail[0], offer.hostTail[1]);
       }
     }
-    LOG_INF("MISHARE", "joined %s, ip=%s gw=%s; HTTPS server %s:9999",
-            ssid, local.toString().c_str(), gateway.toString().c_str(),
-            server.toString().c_str());
+    LOG_INF("MISHARE", "joined %s, ip=%s gw=%s; HTTPS server %s:9999", ssid, local.toString().c_str(),
+            gateway.toString().c_str(), server.toString().c_str());
     const bool success = pullMiShareFiles(server, alternate, deviceId, offer.task);
     LOG_INF("MISHARE", "transfer %s", success ? "complete" : "failed");
   } else {
@@ -771,13 +770,9 @@ bool start() {
   return startDiscovery();
 }
 
-void stop() {
-  stopDiscovery();
-}
+void stop() { stopDiscovery(); }
 
-bool active() {
-  return discovering.load() || receiving.load();
-}
+bool active() { return discovering.load() || receiving.load(); }
 
 void loop() {
   if (!initialized || !discovering.load() || receiving.load()) return;
@@ -792,9 +787,9 @@ void loop() {
         (attemptedAt && now - attemptedAt < 60000 && sameOffer(offer, triedOffer))) {
       continue;
     }
-    LOG_INF("MISHARE", "offer: sender=%04x task=%04x files=%u nonce=%04x channel=%u direct=%u",
-            unsigned(offer.sender), unsigned(offer.task), unsigned(offer.files),
-            unsigned(offer.nonce), unsigned(offer.channel), int(offer.direct));
+    LOG_INF("MISHARE", "offer: sender=%04x task=%04x files=%u nonce=%04x channel=%u direct=%u", unsigned(offer.sender),
+            unsigned(offer.task), unsigned(offer.files), unsigned(offer.nonce), unsigned(offer.channel),
+            int(offer.direct));
     lastOffer = offer;
     offerReceivedAt = now;
     pendingOffer = true;

@@ -1,17 +1,16 @@
 #include "FanqieApi.h"
 
-#include "fanqie/FanqieDirect.h"
-#include "fanqie/FanqieLogin.h"
-#include "fanqie/FanqieText.h"
-
 #include <HalStorage.h>
 #include <Logging.h>
-#include <WiFi.h>
-
 #include <WeReadHttpClient.h>
+#include <WiFi.h>
 
 #include <cstdlib>
 #include <cstring>
+
+#include "fanqie/FanqieDirect.h"
+#include "fanqie/FanqieLogin.h"
+#include "fanqie/FanqieText.h"
 
 namespace fanqie {
 namespace {
@@ -96,7 +95,7 @@ bool loadConfig(Config& out) {
     if (!t.empty() && t[0] != '#' && idx < 2) lines[idx++] = t;
   }
   if (lines[0].empty()) return false;
-  while (!lines[0].empty() && lines[0].back() == '/') lines[0].pop_back();
+  while (lines[0].back() == '/') lines[0].pop_back();
   snprintf(out.baseUrl, sizeof(out.baseUrl), "%s", lines[0].c_str());
   snprintf(out.token, sizeof(out.token), "%s", lines[1].c_str());
   // Token present -> fanqie-api-collection; token empty -> FQWeb (no auth).
@@ -107,13 +106,20 @@ bool loadConfig(Config& out) {
 
 const char* errorText(Error e) {
   switch (e) {
-    case Error::NoWifi: return "no Wi-Fi";
-    case Error::Network: return "network error";
-    case Error::Http: return "HTTP error";
-    case Error::TooLarge: return "response too large";
-    case Error::Protocol: return "bad response";
-    case Error::NotLoggedIn: return "please log in first";
-    case Error::Ok: return "ok";
+    case Error::NoWifi:
+      return "no Wi-Fi";
+    case Error::Network:
+      return "network error";
+    case Error::Http:
+      return "HTTP error";
+    case Error::TooLarge:
+      return "response too large";
+    case Error::Protocol:
+      return "bad response";
+    case Error::NotLoggedIn:
+      return "please log in first";
+    case Error::Ok:
+      return "ok";
   }
   return "error";
 }
@@ -206,8 +212,7 @@ std::string cleanAppContent(std::string text) {
   return text;
 }
 
-Error fetchChapter(const Config& cfg, const char* itemId, const char* bookId, std::string& title,
-                   std::string& text) {
+Error fetchChapter(const Config& cfg, const char* itemId, const char* bookId, std::string& title, std::string& text) {
   if (cfg.mode == Mode::Direct) return direct::chapter(itemId, title, text);
   std::string path = "/api/v1/chapters/";
   path += itemId;

@@ -21,12 +21,12 @@ class FanqieLoginActivity final : public Activity {
 
  private:
   enum class Phase : uint8_t {
-    GettingQr,    // beginLogin() pending
-    ShowingQr,    // waiting for the user to scan (status "new")
-    Scanned,      // scanned / confirming on the phone
-    RefreshingQr, // code expired, fetching a new one
-    Done,         // session persisted; brief pause then finish
-    Failed,       // terminal error; Back to leave
+    GettingQr,     // beginLogin() pending
+    ShowingQr,     // waiting for the user to scan (status "new")
+    Scanned,       // scanned / confirming on the phone
+    RefreshingQr,  // code expired, fetching a new one
+    Done,          // session persisted; brief pause then finish
+    Failed,        // terminal error; Back to leave
   };
 
   void startGetQr();

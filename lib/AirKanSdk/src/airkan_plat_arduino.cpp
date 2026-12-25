@@ -7,18 +7,18 @@
 
 #if defined(ESP_PLATFORM)
 
-#include <string.h>
-#include <stdio.h>
-#include <unistd.h>
 #include <errno.h>
-#include <sys/types.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <sys/time.h>
-#include <sys/select.h>
-#include <lwip/sockets.h>
 #include <esp_mac.h>
 #include <esp_timer.h>
+#include <lwip/sockets.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/select.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0

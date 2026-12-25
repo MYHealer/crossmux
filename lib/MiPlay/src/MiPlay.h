@@ -19,18 +19,18 @@ struct Snapshot {
   bool running = false;
   bool wifiConnected = false;
   bool authenticated = false;
-  bool connected = false;       // phone control session established
-  bool mediaActive = false;     // RTP/TS media stream active
-  bool audioPaused = false;     // local audio muted/paused
+  bool connected = false;    // phone control session established
+  bool mediaActive = false;  // RTP/TS media stream active
+  bool audioPaused = false;  // local audio muted/paused
   PlayState state = PlayState::Stopped;
-  uint32_t volume = 50;         // 0..100 (phone-visible volume)
+  uint32_t volume = 50;  // 0..100 (phone-visible volume)
   uint64_t positionMs = 0;
   uint32_t durationMs = 0;
   char title[128] = {};
   char artist[128] = {};
   char album[128] = {};
-  char coverUrl[640] = {};      // http(s) album art URL (data: URIs filtered out)
-  uint32_t coverRev = 0;        // bumped whenever coverUrl changes
+  char coverUrl[640] = {};  // http(s) album art URL (data: URIs filtered out)
+  uint32_t coverRev = 0;    // bumped whenever coverUrl changes
   char ssid[33] = {};
   char ip[24] = {};
 };

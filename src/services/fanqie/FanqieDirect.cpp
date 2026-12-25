@@ -1,16 +1,17 @@
 #include "FanqieDirect.h"
 
+#include <Logging.h>
+#include <WeReadHttpClient.h>
+#include <WiFi.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+
 #include "Abogus.h"
 #include "FanqiePuaMaps.h"
 #include "FanqieText.h"
-
-#include <Logging.h>
-#include <WiFi.h>
-
-#include <WeReadHttpClient.h>
-
-#include <cstdio>
-#include <cstring>
 
 namespace fanqie {
 namespace direct {
@@ -24,7 +25,7 @@ constexpr const char* kUa =
     "(KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 constexpr size_t kMaxBodyBytes = 256 * 1024;
 constexpr int kTimeoutMs = 20000;
-constexpr size_t kMaxChapters = 800;   // heap guard, matches the proxy client
+constexpr size_t kMaxChapters = 800;  // heap guard, matches the proxy client
 constexpr size_t kMaxSearchHits = 20;
 
 std::string urlencode(const std::string& s) {
@@ -32,8 +33,8 @@ std::string urlencode(const std::string& s) {
   std::string out;
   out.reserve(s.size() * 3);
   for (const unsigned char c : s) {
-    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-        c == '-' || c == '_' || c == '.' || c == '~') {
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
+        c == '.' || c == '~') {
       out += static_cast<char>(c);
     } else {
       out += '%';
@@ -48,7 +49,7 @@ Error httpGet(const char* url, const char* referer, bool isMobile, std::string& 
   if (WiFi.status() != WL_CONNECTED) return Error::NoWifi;
   LOG_INF("FANQIE", "direct GET %s", url);
 
-  WeReadHttpClient::Header headers[] = {
+  const WeReadHttpClient::Header headers[] = {
       {"User-Agent", kUa},
       {"Referer", referer},
       {"ismobile", "0"},
@@ -136,8 +137,7 @@ Error directory(const char* bookId, std::vector<TocItem>& out) {
 
   const std::string referer = std::string("https://fanqienovel.com/page/") + bookId;
   char query[96];
-  snprintf(query, sizeof(query), "/api/reader/directory/detail?bookId=%s&page_num=1&page_count=500",
-           bookId);
+  snprintf(query, sizeof(query), "/api/reader/directory/detail?bookId=%s&page_num=1&page_count=500", bookId);
   std::string url = kHost;
   url += query;
   LOG_INF("FANQIE", "direct GET %s (streaming)", url.c_str());
@@ -149,7 +149,7 @@ Error directory(const char* bookId, std::vector<TocItem>& out) {
   bool aborted = false;
   int status = 0;
 
-  WeReadHttpClient::Header headers[] = {
+  const WeReadHttpClient::Header headers[] = {
       {"User-Agent", kUa},
       {"Referer", referer.c_str()},
   };
@@ -170,14 +170,12 @@ Error directory(const char* bookId, std::vector<TocItem>& out) {
           if ((key == "item_id" || key == "itemId") && !value.empty()) {
             if (cur.itemId[0] != '\0') out.push_back(cur);
             cur = TocItem{};
-            snprintf(cur.itemId, sizeof(cur.itemId), "%.*s",
-                     static_cast<int>(sizeof(cur.itemId) - 1), value.c_str());
-          } else if (cur.itemId[0] != '\0' && (key == "title" || key == "chapter_title") &&
-                     scan.valueIsString() && !value.empty() && cur.title[0] == '\0') {
+            snprintf(cur.itemId, sizeof(cur.itemId), "%.*s", static_cast<int>(sizeof(cur.itemId) - 1), value.c_str());
+          } else if (cur.itemId[0] != '\0' && (key == "title" || key == "chapter_title") && scan.valueIsString() &&
+                     !value.empty() && cur.title[0] == '\0') {
             std::string t = value;
             decodePua(t, true);  // directory titles use the content font
-            snprintf(cur.title, sizeof(cur.title), "%.*s",
-                     static_cast<int>(sizeof(cur.title) - 1), t.c_str());
+            snprintf(cur.title, sizeof(cur.title), "%.*s", static_cast<int>(sizeof(cur.title) - 1), t.c_str());
           }
           if (out.size() >= kMaxChapters) {
             aborted = true;
@@ -240,8 +238,8 @@ Error chapter(const char* itemId, std::string& title, std::string& text) {
 namespace {
 
 // GET/POST with arbitrary extra headers (Cookie etc.).
-Error requestFull(const char* url, const char* method, const char* jsonBody,
-                  const WeReadHttpClient::Header* headers, size_t headerCount, std::string& body) {
+Error requestFull(const char* url, const char* method, const char* jsonBody, const WeReadHttpClient::Header* headers,
+                  size_t headerCount, std::string& body) {
   if (WiFi.status() != WL_CONNECTED) return Error::NoWifi;
   LOG_INF("FANQIE", "direct %s %s", method, url);
   WeReadHttpClient::RequestOptions opts;
@@ -281,7 +279,7 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
   if (WiFi.status() != WL_CONNECTED) return Error::NoWifi;
 
   // 1) Shelf ids in reading order.
-  WeReadHttpClient::Header getHeaders[] = {
+  const WeReadHttpClient::Header getHeaders[] = {
       {"User-Agent", kUa},
       {"Cookie", cookie.c_str()},
   };
@@ -334,8 +332,8 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
   }
   req += "]}";
   body.clear();
-  const Error err2 = requestFull("https://fanqienovel.com/api/bookshelf/multidetail", "POST", req.c_str(),
-                                 getHeaders, 2, body);
+  const Error err2 =
+      requestFull("https://fanqienovel.com/api/bookshelf/multidetail", "POST", req.c_str(), getHeaders, 2, body);
   // Titles collected from the batch call; entries stay in shelf order.
   std::vector<ShelfBook> details(shelf.size());
   for (size_t i = 0; i < shelf.size(); ++i) {
@@ -343,18 +341,14 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
   }
   if (err2 == Error::Ok && !body.empty()) {
     size_t idx = 0;
-    std::string detailId;
     PairScanner dscan(body);
     while (dscan.next()) {
       const std::string& key = dscan.key();
       const std::string& value = dscan.value();
       if (key == "book_id" && !value.empty()) {
-        for (size_t i = 0; i < shelf.size(); ++i) {
-          if (shelf[i].bookId == value) {
-            idx = i;
-            break;
-          }
-        }
+        const auto it = std::find_if(shelf.begin(), shelf.end(),
+                                     [&value](const ShelfEntry& e) { return e.bookId == value; });
+        if (it != shelf.end()) idx = static_cast<size_t>(it - shelf.begin());
       } else if (key == "book_name" && dscan.valueIsString() && !value.empty()) {
         std::string t = stripEm(value);
         decodePua(t, true);
@@ -372,10 +366,9 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
   // 3) Fallback: per-book public detail for unnamed entries.
   for (size_t i = 0; i < shelf.size() && i < 50; ++i) {
     if (details[i].title[0] != '\0') continue;
-    const std::string url =
-        std::string("https://fanqienovel.com/api/book/info?bookId=") + shelf[i].bookId;
+    const std::string url = std::string("https://fanqienovel.com/api/book/info?bookId=") + shelf[i].bookId;
     const std::string referer = std::string("https://fanqienovel.com/page/") + shelf[i].bookId;
-    WeReadHttpClient::Header detailHeaders[] = {
+    const WeReadHttpClient::Header detailHeaders[] = {
         {"User-Agent", kUa},
         {"Referer", referer.c_str()},
     };
@@ -384,24 +377,27 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
     std::string title, author;
     PairScanner ascan(dbody);
     while (ascan.next()) {
-      if (ascan.key() == "bookName" && ascan.valueIsString() && title.empty()) title = ascan.value();
-      else if (ascan.key() == "author" && ascan.valueIsString() && author.empty()) author = ascan.value();
+      if (ascan.key() == "bookName" && ascan.valueIsString() && title.empty())
+        title = ascan.value();
+      else if (ascan.key() == "author" && ascan.valueIsString() && author.empty())
+        author = ascan.value();
     }
     decodePua(title, true);
     decodePua(author, true);
     if (!title.empty()) {
-      snprintf(details[i].title, sizeof(details[i].title), "%.*s",
-               static_cast<int>(sizeof(details[i].title) - 1), title.c_str());
+      snprintf(details[i].title, sizeof(details[i].title), "%.*s", static_cast<int>(sizeof(details[i].title) - 1),
+               title.c_str());
     }
     if (!author.empty()) {
-      snprintf(details[i].author, sizeof(details[i].author), "%.*s",
-               static_cast<int>(sizeof(details[i].author) - 1), author.c_str());
+      snprintf(details[i].author, sizeof(details[i].author), "%.*s", static_cast<int>(sizeof(details[i].author) - 1),
+               author.c_str());
     }
   }
 
-  for (ShelfBook& b : details) {
-    if (b.bookId[0] != '\0' && b.title[0] != '\0') out.push_back(b);
-  }
+  std::copy_if(std::make_move_iterator(details.begin()), std::make_move_iterator(details.end()),
+               std::back_inserter(out), [](const ShelfBook& b) {
+                 return b.bookId[0] != '\0' && b.title[0] != '\0';
+               });
   return out.empty() ? Error::Protocol : Error::Ok;
 }
 

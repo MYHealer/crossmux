@@ -66,16 +66,16 @@
     Notes:       slow, platform-independent equivalent to memset(buf, 0, nBytes)
  **************************************************************************************/
 #include <string.h>
-void ClearBuffer(void *buf, int nBytes) {
-    /*	 int i;
-    	unsigned char *cbuf = (unsigned char *)buf;
+void ClearBuffer(void* buf, int nBytes) {
+  /*	 int i;
+      unsigned char *cbuf = (unsigned char *)buf;
 
-    	for (i = 0; i < nBytes; i++)
-    		cbuf[i] = 0;
+      for (i = 0; i < nBytes; i++)
+              cbuf[i] = 0;
 
-    	return;
-    */
-    memset(buf, 0, nBytes);
+      return;
+  */
+  memset(buf, 0, nBytes);
 }
 
 /**************************************************************************************
@@ -93,52 +93,56 @@ void ClearBuffer(void *buf, int nBytes) {
     Notes:       if one or more mallocs fail, function frees any buffers already
                   allocated before returning
  **************************************************************************************/
-AACDecInfo *AllocateBuffers(void) {
-    AACDecInfo *aacDecInfo;
+AACDecInfo* AllocateBuffers(void) {
+  AACDecInfo* aacDecInfo;
 
-    aacDecInfo = (AACDecInfo *)malloc(sizeof(AACDecInfo));
-    if (!aacDecInfo) {
-        return 0;
-    }
-    ClearBuffer(aacDecInfo, sizeof(AACDecInfo));
+  aacDecInfo = (AACDecInfo*)malloc(sizeof(AACDecInfo));
+  if (!aacDecInfo) {
+    return 0;
+  }
+  ClearBuffer(aacDecInfo, sizeof(AACDecInfo));
 
-    aacDecInfo->psInfoBase = malloc(sizeof(PSInfoBase));
-    if (!aacDecInfo->psInfoBase) {
-        FreeBuffers(aacDecInfo);
-        return 0;
-    }
-    ClearBuffer(aacDecInfo->psInfoBase, sizeof(PSInfoBase));
+  aacDecInfo->psInfoBase = malloc(sizeof(PSInfoBase));
+  if (!aacDecInfo->psInfoBase) {
+    FreeBuffers(aacDecInfo);
+    return 0;
+  }
+  ClearBuffer(aacDecInfo->psInfoBase, sizeof(PSInfoBase));
 
-    return aacDecInfo;
+  return aacDecInfo;
 }
 
-AACDecInfo *AllocateBuffersPre(void **ptr, int *sz) {
-    AACDecInfo *aacDecInfo;
+AACDecInfo* AllocateBuffersPre(void** ptr, int* sz) {
+  AACDecInfo* aacDecInfo;
 
-    char *p = (char*)*ptr;
-    aacDecInfo = (AACDecInfo *)p;
-    p += (sizeof(AACDecInfo) + 7) & ~7;
-    *sz -= (sizeof(AACDecInfo) + 7) & ~7;
-    if (*sz < 0) {
-        return 0;
-    }
-    ClearBuffer(aacDecInfo, sizeof(AACDecInfo));
+  char* p = (char*)*ptr;
+  aacDecInfo = (AACDecInfo*)p;
+  p += (sizeof(AACDecInfo) + 7) & ~7;
+  *sz -= (sizeof(AACDecInfo) + 7) & ~7;
+  if (*sz < 0) {
+    return 0;
+  }
+  ClearBuffer(aacDecInfo, sizeof(AACDecInfo));
 
-    aacDecInfo->psInfoBase = (PSInfoBase*)p;
-    p += (sizeof(PSInfoBase) + 7) & ~7;
-    *sz -= (sizeof(PSInfoBase) + 7) & ~7;
-    if (*sz < 0) {
-        return 0;
-    }
-    ClearBuffer(aacDecInfo->psInfoBase, sizeof(PSInfoBase));
+  aacDecInfo->psInfoBase = (PSInfoBase*)p;
+  p += (sizeof(PSInfoBase) + 7) & ~7;
+  *sz -= (sizeof(PSInfoBase) + 7) & ~7;
+  if (*sz < 0) {
+    return 0;
+  }
+  ClearBuffer(aacDecInfo->psInfoBase, sizeof(PSInfoBase));
 
-    *ptr = p;
+  *ptr = p;
 
-    return aacDecInfo;
+  return aacDecInfo;
 }
 
 #ifndef SAFE_FREE
-#define SAFE_FREE(x)	{if (x)	free(x);	(x) = 0;}	/* helper macro */
+#define SAFE_FREE(x) \
+  {                  \
+    if (x) free(x);  \
+    (x) = 0;         \
+  } /* helper macro */
 #endif
 
 /**************************************************************************************
@@ -154,11 +158,11 @@ AACDecInfo *AllocateBuffersPre(void **ptr, int *sz) {
 
     Notes:       safe to call even if some buffers were not allocated (uses SAFE_FREE)
  **************************************************************************************/
-void FreeBuffers(AACDecInfo *aacDecInfo) {
-    if (!aacDecInfo) {
-        return;
-    }
+void FreeBuffers(AACDecInfo* aacDecInfo) {
+  if (!aacDecInfo) {
+    return;
+  }
 
-    SAFE_FREE(aacDecInfo->psInfoBase);
-    SAFE_FREE(aacDecInfo);
+  SAFE_FREE(aacDecInfo->psInfoBase);
+  SAFE_FREE(aacDecInfo);
 }

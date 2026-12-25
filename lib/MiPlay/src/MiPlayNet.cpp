@@ -15,39 +15,36 @@
 #include <Arduino.h>
 #include <Logging.h>
 #include <WiFi.h>
-
-#include <lwip/sockets.h>
-#include <lwip/inet.h>
-#include <netinet/tcp.h>
 #include <arpa/inet.h>
-#include <sys/select.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <unistd.h>
+#include <ctype.h>
 #include <errno.h>
 #include <esp_err.h>
-#include <fcntl.h>
-#include <strings.h>
-
-#include <esp_random.h>
+#include <esp_heap_caps.h>
 #include <esp_mac.h>
+#include <esp_random.h>
 #include <esp_system.h>
 #include <esp_timer.h>
-#include <esp_heap_caps.h>
-#include <mdns.h>
-#include <mbedtls/aes.h>
-#include <mbedtls/md.h>
-
+#include <fcntl.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
-
-#include <atomic>
-#include <ctype.h>
+#include <lwip/inet.h>
+#include <lwip/sockets.h>
+#include <mbedtls/aes.h>
+#include <mbedtls/md.h>
+#include <mdns.h>
+#include <netinet/tcp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/select.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#include <atomic>
 
 #include "helix/aacdec.h"
 
@@ -122,8 +119,8 @@ constexpr int kRtspBufSize = 4096;
 // ---------------------------------------------------------------------------
 
 SemaphoreHandle_t s_sendMutex = nullptr;  // guards TCP writes + sess->encIv/notifySeq + activeSession
-uint8_t* s_encBuf = nullptr;             // kMaxPayload + 64 (touched only under s_sendMutex)
-uint8_t* s_envBuf = nullptr;             // 2064 bytes (touched only under s_sendMutex)
+uint8_t* s_encBuf = nullptr;              // kMaxPayload + 64 (touched only under s_sendMutex)
+uint8_t* s_envBuf = nullptr;              // 2064 bytes (touched only under s_sendMutex)
 std::atomic<int> s_tasksAlive{0};
 std::atomic<uint32_t> s_mediaGen{0};
 std::atomic<int> s_rtspActiveGen{0};
@@ -134,9 +131,9 @@ int s_lanSock = -1;
 bool s_mdnsOwnedByUs = false;
 
 uint8_t s_mac[6] = {};
-char s_deviceId[16] = {};     // last 4 MAC bytes uppercase hex
-char s_instName[48] = {};     // CrossMux(<10-char base64url sha256>)
-char s_idhash[8] = {};        // base64_std(3-char short id)
+char s_deviceId[16] = {};  // last 4 MAC bytes uppercase hex
+char s_instName[48] = {};  // CrossMux(<10-char base64url sha256>)
+char s_idhash[8] = {};     // base64_std(3-char short id)
 char s_appsdata[16] = "gQAEBIMiww==";
 char s_macB64[12] = {};
 char s_lyraAppdata[96] = {};
@@ -150,8 +147,8 @@ struct Session {
   uint8_t aesKey[16] = {};
   uint8_t encIv[16] = {};
   uint8_t decIv[16] = {};
-  char authKey[33] = {};   // 32 hex chars (HMAC key for full 32 chars)
-  char authMsg[33] = {};   // 32 hex chars + NUL
+  char authKey[33] = {};  // 32 hex chars (HMAC key for full 32 chars)
+  char authMsg[33] = {};  // 32 hex chars + NUL
   bool hasSessionKey = false;
   uint16_t notifySeq = 8;
   bool authenticated = false;
@@ -397,11 +394,15 @@ size_t envelopeEncode(bool isAck, const uint8_t* payload, uint32_t plen, uint8_t
 // s_encBuf and s_envBuf are touched ONLY with s_sendMutex held -> no extra lock needed.
 
 bool sendRawLocked(int sock, uint16_t cmd, uint16_t seq, const uint8_t* payload, uint32_t plen) {
-  uint8_t hdr[kFrameHdrLen] = {
-      kFrameMagic, static_cast<uint8_t>((cmd >> 8) & 0xFF), static_cast<uint8_t>(cmd & 0xFF),
-      static_cast<uint8_t>((seq >> 8) & 0xFF), static_cast<uint8_t>(seq & 0xFF),
-      static_cast<uint8_t>((plen >> 24) & 0xFF), static_cast<uint8_t>((plen >> 16) & 0xFF),
-      static_cast<uint8_t>((plen >> 8) & 0xFF), static_cast<uint8_t>(plen & 0xFF)};
+  uint8_t hdr[kFrameHdrLen] = {kFrameMagic,
+                               static_cast<uint8_t>((cmd >> 8) & 0xFF),
+                               static_cast<uint8_t>(cmd & 0xFF),
+                               static_cast<uint8_t>((seq >> 8) & 0xFF),
+                               static_cast<uint8_t>(seq & 0xFF),
+                               static_cast<uint8_t>((plen >> 24) & 0xFF),
+                               static_cast<uint8_t>((plen >> 16) & 0xFF),
+                               static_cast<uint8_t>((plen >> 8) & 0xFF),
+                               static_cast<uint8_t>(plen & 0xFF)};
   bool ok = sendAllRaw(sock, hdr, sizeof(hdr));
   if (ok && plen > 0 && payload) ok = sendAllRaw(sock, payload, plen);
   return ok;
@@ -572,18 +573,21 @@ bool buildLyraTxt(char debugInfo[128], char tsStr[24], mdns_txt_item_t outTxt[5]
 
 void registerMdnsServices() {
   const esp_err_t initErr = mdns_init();
-  if (initErr == ESP_OK) s_mdnsOwnedByUs = true;
-  else if (initErr == ESP_ERR_INVALID_STATE) s_mdnsOwnedByUs = false;  // already running (e.g. MDNS.begin)
-  else LOG_INF(TAG, "mdns_init returned %s", esp_err_to_name(initErr));
+  if (initErr == ESP_OK)
+    s_mdnsOwnedByUs = true;
+  else if (initErr == ESP_ERR_INVALID_STATE)
+    s_mdnsOwnedByUs = false;  // already running (e.g. MDNS.begin)
+  else
+    LOG_INF(TAG, "mdns_init returned %s", esp_err_to_name(initErr));
   mdns_hostname_set(s_deviceId);
 
   mdns_txt_item_t miconTxt[] = {
-      {"version", kVersionField}, {"apps", "[5]"},       {"flags", "CgE="},
-      {"name", kDeviceDisplayName}, {"idHash", s_idhash}, {"dev", kDevField},
-      {"sec", kSecField},         {"appsData", s_appsdata}, {"mac", s_macB64},
+      {"version", kVersionField},   {"apps", "[5]"},          {"flags", "CgE="},
+      {"name", kDeviceDisplayName}, {"idHash", s_idhash},     {"dev", kDevField},
+      {"sec", kSecField},           {"appsData", s_appsdata}, {"mac", s_macB64},
   };
   esp_err_t err = mdns_service_add_for_host(s_instName, "_mi-connect", "_udp", s_deviceId, kCoapPort, miconTxt,
-                                           sizeof(miconTxt) / sizeof(miconTxt[0]));
+                                            sizeof(miconTxt) / sizeof(miconTxt[0]));
   if (err != ESP_OK) LOG_INF(TAG, "_mi-connect mDNS add failed: %s", esp_err_to_name(err));
 
   char debugInfo[128], tsStr[24];
@@ -595,16 +599,16 @@ void registerMdnsServices() {
 
 // Static DNS qnames
 const uint8_t kServiceQNameLan[] = {
-    0x0b, '_', 'm', 'i', 'p', 'l', 'a', 'y', '_', 'l', 'a', 'n', 0x04, '_', 't', 'c', 'p', 0x05, 'l', 'o', 'c',
-    'a', 'l', 0x00,
+    0x0b, '_', 'm', 'i', 'p', 'l',  'a', 'y', '_', 'l', 'a', 'n',
+    0x04, '_', 't', 'c', 'p', 0x05, 'l', 'o', 'c', 'a', 'l', 0x00,
 };
 const uint8_t kServiceQNameMicon[] = {
-    0x0b, '_', 'm', 'i', '-', 'c', 'o', 'n', 'n', 'e', 'c', 't', 0x04, '_', 'u', 'd', 'p', 0x05, 'l', 'o', 'c',
-    'a', 'l', 0x00,
+    0x0b, '_', 'm', 'i', '-', 'c',  'o', 'n', 'n', 'e', 'c', 't',
+    0x04, '_', 'u', 'd', 'p', 0x05, 'l', 'o', 'c', 'a', 'l', 0x00,
 };
 const uint8_t kServiceQNameLyra[] = {
-    0x0a, '_', 'l', 'y', 'r', 'a', '-', 'm', 'd', 'n', 's', 0x04, '_', 'u', 'd', 'p', 0x05, 'l', 'o', 'c',
-    'a', 'l', 0x00,
+    0x0a, '_', 'l', 'y', 'r',  'a', '-', 'm', 'd', 'n', 's',  0x04,
+    '_',  'u', 'd', 'p', 0x05, 'l', 'o', 'c', 'a', 'l', 0x00,
 };
 
 size_t buildLanPacket(uint8_t* p, bool isUnicast) {
@@ -664,10 +668,10 @@ size_t buildLanPacket(uint8_t* p, bool isUnicast) {
     idhashLan[i] = (c == '+') ? '-' : ((c == '/') ? '_' : c);
   }
   idhashLan[3] = '\0';
-  const int32_t stableId = static_cast<int32_t>((static_cast<uint32_t>(s_mac[2]) << 24) |
-                                                (static_cast<uint32_t>(s_mac[3]) << 16) |
-                                                (static_cast<uint32_t>(s_mac[4]) << 8) | s_mac[5]) &
-                            0x7FFFFFFF;
+  const int32_t stableId =
+      static_cast<int32_t>((static_cast<uint32_t>(s_mac[2]) << 24) | (static_cast<uint32_t>(s_mac[3]) << 16) |
+                           (static_cast<uint32_t>(s_mac[4]) << 8) | s_mac[5]) &
+      0x7FFFFFFF;
   snprintf(appdataJson, sizeof(appdataJson),
            "{\"supportLyra\":true,\"mac\":\"%02X:%02X:%02X:%02X:%02X:%02X\",\"ID\":%ld,\"type\":3,"
            "\"idhash\":\"%s\",\"extraAbility\":0}",
@@ -692,8 +696,8 @@ size_t buildLanPacket(uint8_t* p, bool isUnicast) {
   return o;
 }
 
-size_t buildMdnsAnnounce(uint8_t* p, size_t pSize, const uint8_t* svcQname, size_t svcQnameLen,
-                         const char* instance, uint16_t port, const mdns_txt_item_t* txt, size_t txtCount) {
+size_t buildMdnsAnnounce(uint8_t* p, size_t pSize, const uint8_t* svcQname, size_t svcQnameLen, const char* instance,
+                         uint16_t port, const mdns_txt_item_t* txt, size_t txtCount) {
   size_t o = 0;
   const uint32_t ipS = localIpv4SAddr();
   uint8_t ip[4];
@@ -786,12 +790,12 @@ void sendMdnsBurst() {
 
   uint8_t pkt[1024];
   mdns_txt_item_t miconTxt[] = {
-      {"version", kVersionField}, {"apps", "[5]"},       {"flags", "CgE="},
-      {"name", kDeviceDisplayName}, {"idHash", s_idhash}, {"dev", kDevField},
-      {"sec", kSecField},         {"appsData", s_appsdata}, {"mac", s_macB64},
+      {"version", kVersionField},   {"apps", "[5]"},          {"flags", "CgE="},
+      {"name", kDeviceDisplayName}, {"idHash", s_idhash},     {"dev", kDevField},
+      {"sec", kSecField},           {"appsData", s_appsdata}, {"mac", s_macB64},
   };
-  size_t n = buildMdnsAnnounce(pkt, sizeof(pkt), kServiceQNameMicon, sizeof(kServiceQNameMicon), s_instName,
-                               kCoapPort, miconTxt, 9);
+  size_t n = buildMdnsAnnounce(pkt, sizeof(pkt), kServiceQNameMicon, sizeof(kServiceQNameMicon), s_instName, kCoapPort,
+                               miconTxt, 9);
   sendto(sock, pkt, n, 0, reinterpret_cast<struct sockaddr*>(&dst), sizeof(dst));
 
   char debugInfo[128], tsStr[24];
@@ -897,7 +901,7 @@ struct MediaEvent {
   char coverUrl[640] = {};
   int64_t durationMs = -1;
   int64_t positionMs = -1;
-  int wireState = -1;       // 0 stopped, 2 playing, 3 paused
+  int wireState = -1;  // 0 stopped, 2 playing, 3 paused
   bool hasTitle = false, hasArtist = false, hasAlbum = false, hasCoverUrl = false;
   bool hasDuration = false, hasPosition = false, hasState = false;
 };
@@ -942,9 +946,12 @@ void applyMediaField(MediaEvent& ev, const char* name, bool isInt, uint64_t intV
               nameIs(name, "setState", "mediaState", "playState") || nameIs(name, "status", "playStatus", nullptr)) &&
              (isInt || isStr)) {
     int ws = isInt ? static_cast<int>(intVal) : atoi(strVal ? strVal : "0");
-    if (isStr && strVal && (strcasecmp(strVal, "playing") == 0 || strcasecmp(strVal, "play") == 0)) ws = 2;
-    else if (isStr && strVal && (strcasecmp(strVal, "paused") == 0 || strcasecmp(strVal, "pause") == 0)) ws = 3;
-    else if (isStr && strVal && (strcasecmp(strVal, "stopped") == 0 || strcasecmp(strVal, "stop") == 0)) ws = 0;
+    if (isStr && strVal && (strcasecmp(strVal, "playing") == 0 || strcasecmp(strVal, "play") == 0))
+      ws = 2;
+    else if (isStr && strVal && (strcasecmp(strVal, "paused") == 0 || strcasecmp(strVal, "pause") == 0))
+      ws = 3;
+    else if (isStr && strVal && (strcasecmp(strVal, "stopped") == 0 || strcasecmp(strVal, "stop") == 0))
+      ws = 0;
     if (wireToPlayerState(ws) >= 0) {
       ev.wireState = ws;
       ev.hasState = true;
@@ -1038,7 +1045,8 @@ bool parseMediaInfoEx(const uint8_t* payload, size_t plen, MediaEvent& ev) {
       return false;
     }
     applyMediaField(ev, name, isInt, iv, isStr, strBuf);
-    if (ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition) any = true;
+    if (ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition)
+      any = true;
   }
   return any;
 }
@@ -1058,7 +1066,8 @@ bool parseNotifyPayload(const uint8_t* payload, size_t plen, MediaEvent& ev) {
   const bool rootRecognized = (wireToPlayerState(0) >= 0);  // always apply field below
   (void)rootRecognized;
   applyMediaField(ev, root, isInt, iv, isStr, strBuf);
-  bool any = ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition;
+  bool any =
+      ev.hasTitle || ev.hasArtist || ev.hasAlbum || ev.hasCoverUrl || ev.hasState || ev.hasDuration || ev.hasPosition;
 
   while (off < plen) {
     char name[64];
@@ -1150,11 +1159,21 @@ bool jsonCopyString(const char* json, const char* keyQuoted, char* out, size_t o
       case '/':
         if (n + 1 < outCap) out[n++] = *p;
         break;
-      case 'b': if (n + 1 < outCap) out[n++] = '\b'; break;
-      case 'f': if (n + 1 < outCap) out[n++] = '\f'; break;
-      case 'n': if (n + 1 < outCap) out[n++] = '\n'; break;
-      case 'r': if (n + 1 < outCap) out[n++] = '\r'; break;
-      case 't': if (n + 1 < outCap) out[n++] = '\t'; break;
+      case 'b':
+        if (n + 1 < outCap) out[n++] = '\b';
+        break;
+      case 'f':
+        if (n + 1 < outCap) out[n++] = '\f';
+        break;
+      case 'n':
+        if (n + 1 < outCap) out[n++] = '\n';
+        break;
+      case 'r':
+        if (n + 1 < outCap) out[n++] = '\r';
+        break;
+      case 't':
+        if (n + 1 < outCap) out[n++] = '\t';
+        break;
       case 'u': {
         uint32_t cp = 0;
         for (int i = 1; i <= 4; ++i) {
@@ -1226,9 +1245,18 @@ bool jsonStateValue(const char* json, const char* const* keys, int64_t& out) {
   char st[32];
   for (size_t i = 0; keys[i]; ++i) {
     if (!jsonCopyString(json, keys[i], st, sizeof(st))) continue;
-    if (strcasecmp(st, "playing") == 0 || strcasecmp(st, "play") == 0) { out = 2; return true; }
-    if (strcasecmp(st, "paused") == 0 || strcasecmp(st, "pause") == 0) { out = 3; return true; }
-    if (strcasecmp(st, "stopped") == 0 || strcasecmp(st, "stop") == 0) { out = 0; return true; }
+    if (strcasecmp(st, "playing") == 0 || strcasecmp(st, "play") == 0) {
+      out = 2;
+      return true;
+    }
+    if (strcasecmp(st, "paused") == 0 || strcasecmp(st, "pause") == 0) {
+      out = 3;
+      return true;
+    }
+    if (strcasecmp(st, "stopped") == 0 || strcasecmp(st, "stop") == 0) {
+      out = 0;
+      return true;
+    }
   }
   return false;
 }
@@ -1243,12 +1271,13 @@ bool parseSetMediaInfoJson(const uint8_t* payload, size_t plen, MediaEvent& ev, 
   static const char* const titleKeys[] = {"\"mTitle\"", "\"title\"", "\"songName\"", "\"mSongName\"", nullptr};
   static const char* const artistKeys[] = {"\"mArtist\"", "\"artist\"", "\"singer\"", "\"artistName\"", nullptr};
   static const char* const albumKeys[] = {"\"mAlbum\"", "\"album\"", nullptr};
-  static const char* const coverKeys[] = {"\"mCoverUrl\"", "\"coverUrl\"", "\"cover\"", "\"mArt\"", "\"artwork\"",
-                                           "\"artworkUrl\"", "\"albumArt\"", "\"albumArtURI\"", "\"albumArtUrl\"",
-                                           "\"cover_url\"", "\"art\"", nullptr};
+  static const char* const coverKeys[] = {"\"mCoverUrl\"",   "\"coverUrl\"",   "\"cover\"",    "\"mArt\"",
+                                          "\"artwork\"",     "\"artworkUrl\"", "\"albumArt\"", "\"albumArtURI\"",
+                                          "\"albumArtUrl\"", "\"cover_url\"",  "\"art\"",      nullptr};
   static const char* const durKeys[] = {"\"mDuration\"", "\"duration\"", "\"durationMs\"", "\"duration_ms\"", nullptr};
   static const char* const posKeys[] = {"\"mPosition\"", "\"position\"", "\"positionMs\"", "\"position_ms\"", nullptr};
-  static const char* const devStateKeys[] = {"\"mDeviceState\"", "\"deviceState\"", "\"setState\"", "\"mediaState\"", "\"playState\"", "\"state\"", nullptr};
+  static const char* const devStateKeys[] = {"\"mDeviceState\"", "\"deviceState\"", "\"setState\"", "\"mediaState\"",
+                                             "\"playState\"",    "\"state\"",       nullptr};
 
   bool ok = false;
   char* v = static_cast<char*>(malloc(640));
@@ -1277,10 +1306,20 @@ bool parseSetMediaInfoJson(const uint8_t* payload, size_t plen, MediaEvent& ev, 
   }
   int64_t num = 0;
   for (size_t i = 0; durKeys[i]; ++i) {
-    if (jsonReadNumber(json, durKeys[i], num)) { ev.durationMs = num; ev.hasDuration = true; ok = true; break; }
+    if (jsonReadNumber(json, durKeys[i], num)) {
+      ev.durationMs = num;
+      ev.hasDuration = true;
+      ok = true;
+      break;
+    }
   }
   for (size_t i = 0; posKeys[i]; ++i) {
-    if (jsonReadNumber(json, posKeys[i], num)) { ev.positionMs = num; ev.hasPosition = true; ok = true; break; }
+    if (jsonReadNumber(json, posKeys[i], num)) {
+      ev.positionMs = num;
+      ev.hasPosition = true;
+      ok = true;
+      break;
+    }
   }
   if (jsonStateValue(json, devStateKeys, num) && wireToPlayerState(static_cast<int>(num)) >= 0) {
     ev.wireState = static_cast<int>(num);
@@ -1297,13 +1336,34 @@ bool parseSetMediaInfoJson(const uint8_t* payload, size_t plen, MediaEvent& ev, 
         if (nested[0] != '{' && nested[0] != '[') continue;
         MediaEvent sub;
         if (parseSetMediaInfoJson(reinterpret_cast<const uint8_t*>(nested), strlen(nested), sub, depth + 1)) {
-          if (sub.hasTitle && !ev.hasTitle) { memcpy(ev.title, sub.title, sizeof(ev.title)); ev.hasTitle = true; }
-          if (sub.hasArtist && !ev.hasArtist) { memcpy(ev.artist, sub.artist, sizeof(ev.artist)); ev.hasArtist = true; }
-          if (sub.hasAlbum && !ev.hasAlbum) { memcpy(ev.album, sub.album, sizeof(ev.album)); ev.hasAlbum = true; }
-          if (sub.hasCoverUrl && !ev.hasCoverUrl) { snprintf(ev.coverUrl, sizeof(ev.coverUrl), "%s", sub.coverUrl); ev.hasCoverUrl = true; }
-          if (sub.hasDuration && !ev.hasDuration) { ev.durationMs = sub.durationMs; ev.hasDuration = true; }
-          if (sub.hasPosition && !ev.hasPosition) { ev.positionMs = sub.positionMs; ev.hasPosition = true; }
-          if (sub.hasState && !ev.hasState) { ev.wireState = sub.wireState; ev.hasState = true; }
+          if (sub.hasTitle && !ev.hasTitle) {
+            memcpy(ev.title, sub.title, sizeof(ev.title));
+            ev.hasTitle = true;
+          }
+          if (sub.hasArtist && !ev.hasArtist) {
+            memcpy(ev.artist, sub.artist, sizeof(ev.artist));
+            ev.hasArtist = true;
+          }
+          if (sub.hasAlbum && !ev.hasAlbum) {
+            memcpy(ev.album, sub.album, sizeof(ev.album));
+            ev.hasAlbum = true;
+          }
+          if (sub.hasCoverUrl && !ev.hasCoverUrl) {
+            snprintf(ev.coverUrl, sizeof(ev.coverUrl), "%s", sub.coverUrl);
+            ev.hasCoverUrl = true;
+          }
+          if (sub.hasDuration && !ev.hasDuration) {
+            ev.durationMs = sub.durationMs;
+            ev.hasDuration = true;
+          }
+          if (sub.hasPosition && !ev.hasPosition) {
+            ev.positionMs = sub.positionMs;
+            ev.hasPosition = true;
+          }
+          if (sub.hasState && !ev.hasState) {
+            ev.wireState = sub.wireState;
+            ev.hasState = true;
+          }
           ok = true;
           break;
         }
@@ -1318,15 +1378,29 @@ bool parseSetMediaInfoJson(const uint8_t* payload, size_t plen, MediaEvent& ev, 
 bool parseMediaStatePayload(const uint8_t* payload, size_t plen, MediaEvent& ev) {
   if (!payload || plen == 0) return false;
   MediaEvent tmp;
-  if (parseNotifyPayload(payload, plen, tmp)) { ev = tmp; return true; }
-  if (parseSetMediaInfoJson(payload, plen, tmp)) { ev = tmp; return true; }
+  if (parseNotifyPayload(payload, plen, tmp)) {
+    ev = tmp;
+    return true;
+  }
+  if (parseSetMediaInfoJson(payload, plen, tmp)) {
+    ev = tmp;
+    return true;
+  }
   if (plen == 4) {
     const int ws = static_cast<int>(be32(payload));
-    if (wireToPlayerState(ws) >= 0) { ev.wireState = ws; ev.hasState = true; return true; }
+    if (wireToPlayerState(ws) >= 0) {
+      ev.wireState = ws;
+      ev.hasState = true;
+      return true;
+    }
   }
   if (plen == 5 && payload[0] == 0) {
     const int ws = static_cast<int>(be32(payload + 1));
-    if (wireToPlayerState(ws) >= 0) { ev.wireState = ws; ev.hasState = true; return true; }
+    if (wireToPlayerState(ws) >= 0) {
+      ev.wireState = ws;
+      ev.hasState = true;
+      return true;
+    }
   }
   return false;
 }
@@ -1352,12 +1426,20 @@ void applyMediaEvent(MediaEvent& ev, bool allowPlaybackStateChange, bool ignoreS
     snprintf(snap.coverUrl, sizeof(snap.coverUrl), "%s", ev.coverUrl);
     snap.coverRev++;
   }
-  if (ev.hasDuration && ev.durationMs > 0) snap.durationMs = ev.durationMs > 0xFFFFFFFFLL ? 0xFFFFFFFFu : static_cast<uint32_t>(ev.durationMs);
+  if (ev.hasDuration && ev.durationMs > 0)
+    snap.durationMs = ev.durationMs > 0xFFFFFFFFLL ? 0xFFFFFFFFu : static_cast<uint32_t>(ev.durationMs);
   if (ev.hasPosition && ev.positionMs >= 0) snap.positionMs = static_cast<uint64_t>(ev.positionMs);
   if (ev.hasState && allowPlaybackStateChange) {
-    if (ev.wireState == 2) { newState = PlayState::Playing; stateChanged = true; }
-    else if (ev.wireState == 3) { newState = PlayState::Paused; stateChanged = true; }
-    else if (ev.wireState == 0) { newState = PlayState::Stopped; stateChanged = true; }
+    if (ev.wireState == 2) {
+      newState = PlayState::Playing;
+      stateChanged = true;
+    } else if (ev.wireState == 3) {
+      newState = PlayState::Paused;
+      stateChanged = true;
+    } else if (ev.wireState == 0) {
+      newState = PlayState::Stopped;
+      stateChanged = true;
+    }
   }
   unlockState();
 
@@ -1456,14 +1538,17 @@ void sendCapabilityNotifies(Session* sess) {
 }
 
 int buildDeviceInfoPayload(uint8_t* out, size_t outMax) {
-  struct Field { const char* key; const char* val; };
+  struct Field {
+    const char* key;
+    const char* val;
+  };
   char devId[16];
   snprintf(devId, sizeof(devId), "%s", s_deviceId);
   const Field fields[] = {
       {"alonePlayCapacity", "0"}, {"canAlonePlayCtrl", "1"}, {"canHeadsetCtrl", "0"},
-      {"canRevCtrl", "1"},       {"channel", ""},          {"deviceId", devId},
-      {"deviceType", kDevField}, {"model", "Android TV"},  {"needAblum", "1"},
-      {"needLrc", "1"},          {"needPos", "1"},         {"romVersion", ""},
+      {"canRevCtrl", "1"},        {"channel", ""},           {"deviceId", devId},
+      {"deviceType", kDevField},  {"model", "Android TV"},   {"needAblum", "1"},
+      {"needLrc", "1"},           {"needPos", "1"},          {"romVersion", ""},
       {"support", "audio"},
   };
   uint8_t body[512];
@@ -1547,8 +1632,10 @@ void refreshConnectedFlagsLocked() {
       if (!best) best = &s;
     }
   }
-  if (s_activeSession && s_activeSession->inUse && s_activeSession->authenticated) best = s_activeSession;
-  else s_activeSession = best;
+  if (s_activeSession && s_activeSession->inUse && s_activeSession->authenticated)
+    best = s_activeSession;
+  else
+    s_activeSession = best;
 
   lockState();
   snap.connected = (authCount > 0);
@@ -1649,8 +1736,10 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
     }
 
     case kCmdHeartbeat:
-      if (sess->hasSessionKey) sendEncryptedCmd(sess, kCmdHeartbeatAck, seq, nullptr, 0);
-      else sendPlainCmd(sess, kCmdHeartbeatAck, seq, nullptr, 0);
+      if (sess->hasSessionKey)
+        sendEncryptedCmd(sess, kCmdHeartbeatAck, seq, nullptr, 0);
+      else
+        sendPlainCmd(sess, kCmdHeartbeatAck, seq, nullptr, 0);
       break;
 
     default: {
@@ -1681,7 +1770,8 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
           while (*am == ':' || *am == ' ' || *am == '\t') ++am;
           if (*am == '"') {
             ++am;
-            const char* end = static_cast<const char*>(memchr(am, '"', (decBuf + decLen) - reinterpret_cast<const uint8_t*>(am)));
+            const char* end =
+                static_cast<const char*>(memchr(am, '"', (decBuf + decLen) - reinterpret_cast<const uint8_t*>(am)));
             if (end && end - am > 0 && end - am <= 32) {
               memcpy(peerAuthMsg, am, static_cast<size_t>(end - am));
             }
@@ -1689,8 +1779,8 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
         }
         if (peerAuthMsg[0]) {
           uint8_t hash[32];
-          hmacSha256(reinterpret_cast<const uint8_t*>(sess->authKey), 32,
-                     reinterpret_cast<const uint8_t*>(peerAuthMsg), strlen(peerAuthMsg), hash);
+          hmacSha256(reinterpret_cast<const uint8_t*>(sess->authKey), 32, reinterpret_cast<const uint8_t*>(peerAuthMsg),
+                     strlen(peerAuthMsg), hash);
           hexLower(hash, 32, sess->pendingAckHex);
           sess->pendingAckSeq = seq;
           sess->pendingAckValid = true;
@@ -1723,8 +1813,8 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
         }
 
         uint8_t expectedHash[32];
-        hmacSha256(reinterpret_cast<const uint8_t*>(sess->authKey), 32,
-                   reinterpret_cast<const uint8_t*>(sess->authMsg), strlen(sess->authMsg), expectedHash);
+        hmacSha256(reinterpret_cast<const uint8_t*>(sess->authKey), 32, reinterpret_cast<const uint8_t*>(sess->authMsg),
+                   strlen(sess->authMsg), expectedHash);
         char expectedHex[65];
         hexLower(expectedHash, 32, expectedHex);
 
@@ -1763,8 +1853,10 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
         if (devInfo) {
           const int diLen = buildDeviceInfoPayload(devInfo, 1024);
           if (diLen > 0) {
-            if (sess->hasSessionKey) sendEncryptedCmd(sess, kCmdGetDeviceInfo + 1, seq, devInfo, diLen);
-            else sendPlainCmd(sess, kCmdGetDeviceInfo + 1, seq, devInfo, diLen);
+            if (sess->hasSessionKey)
+              sendEncryptedCmd(sess, kCmdGetDeviceInfo + 1, seq, devInfo, diLen);
+            else
+              sendPlainCmd(sess, kCmdGetDeviceInfo + 1, seq, devInfo, diLen);
           }
           free(devInfo);
         }
@@ -1775,15 +1867,19 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
         if (plen > 0 && memmem(payload, plen, "\"canAlonePlayCtrl\"", 18) && memmem(payload, plen, "\"1\"", 3)) {
           sendCapabilityNotifies(sess);
         }
-        if (sess->hasSessionKey) sendEncryptedCmd(sess, kCmdSetLocalDevInfo + 1, seq, nullptr, 0);
-        else sendPlainCmd(sess, kCmdSetLocalDevInfo + 1, seq, nullptr, 0);
+        if (sess->hasSessionKey)
+          sendEncryptedCmd(sess, kCmdSetLocalDevInfo + 1, seq, nullptr, 0);
+        else
+          sendPlainCmd(sess, kCmdSetLocalDevInfo + 1, seq, nullptr, 0);
         break;
       }
 
       if (cmd == kCmdGetMirrorMode) {
         const uint8_t modeResp[] = {0x00, 0x00, 0x00, 0x00, 0x01};  // mode 1 = mobile audio streaming
-        if (sess->hasSessionKey) sendEncryptedCmd(sess, kCmdGetMirrorMode + 1, seq, modeResp, sizeof(modeResp));
-        else sendPlainCmd(sess, kCmdGetMirrorMode + 1, seq, modeResp, sizeof(modeResp));
+        if (sess->hasSessionKey)
+          sendEncryptedCmd(sess, kCmdGetMirrorMode + 1, seq, modeResp, sizeof(modeResp));
+        else
+          sendPlainCmd(sess, kCmdGetMirrorMode + 1, seq, modeResp, sizeof(modeResp));
         break;
       }
 
@@ -1845,9 +1941,18 @@ bool handleSessionFrame(Session* sess, uint16_t cmd, uint16_t seq, uint8_t outer
         const uint8_t ack[5] = {0, static_cast<uint8_t>(vol >> 24), static_cast<uint8_t>(vol >> 16),
                                 static_cast<uint8_t>(vol >> 8), static_cast<uint8_t>(vol)};
         sendEncryptedCmd(sess, kCmdSetVolume + 1, seq, ack, sizeof(ack));
-        const uint8_t volNotify[] = {0x06, 'v', 'o', 'l', 'u', 'm', 'e', 0x07,
-                                     static_cast<uint8_t>((vol >> 24) & 0xFF), static_cast<uint8_t>((vol >> 16) & 0xFF),
-                                     static_cast<uint8_t>((vol >> 8) & 0xFF), static_cast<uint8_t>(vol & 0xFF)};
+        const uint8_t volNotify[] = {0x06,
+                                     'v',
+                                     'o',
+                                     'l',
+                                     'u',
+                                     'm',
+                                     'e',
+                                     0x07,
+                                     static_cast<uint8_t>((vol >> 24) & 0xFF),
+                                     static_cast<uint8_t>((vol >> 16) & 0xFF),
+                                     static_cast<uint8_t>((vol >> 8) & 0xFF),
+                                     static_cast<uint8_t>(vol & 0xFF)};
         sendEncryptedAutoSeq(sess, kCmdNotify, volNotify, sizeof(volNotify));
         break;
       }
@@ -2329,8 +2434,8 @@ const char* rtspFindHeaderValue(const char* headers, const char* name) {
 
 bool rtspIsMessageStart(const char* p, size_t n) {
   static const char* const methods[] = {
-      "OPTIONS ", "GET_PARAMETER ", "SET_PARAMETER ", "SETUP ", "PLAY ",
-      "TEARDOWN ", "PAUSE ", "TIME_OFFSET ", "VIDEO_LATENCY ",
+      "OPTIONS ",  "GET_PARAMETER ", "SET_PARAMETER ", "SETUP ",         "PLAY ",
+      "TEARDOWN ", "PAUSE ",         "TIME_OFFSET ",   "VIDEO_LATENCY ",
   };
   if (!p || n == 0) return false;
   if (n >= 7 && memcmp(p, "RTSP/1.", 7) == 0) return true;
@@ -2361,7 +2466,8 @@ int rtspReadMsg(RtspReader& r, int sock, char* headers, size_t hdrMax, char* bod
   while (r.used < kRtspBufSize - 1) {
     r.buf[r.used] = '\0';
     while (r.used >= 4 && static_cast<uint8_t>(r.buf[0]) == 0x24) {
-      const uint16_t rtpLen = static_cast<uint16_t>((static_cast<uint8_t>(r.buf[2]) << 8) | static_cast<uint8_t>(r.buf[3]));
+      const uint16_t rtpLen =
+          static_cast<uint16_t>((static_cast<uint8_t>(r.buf[2]) << 8) | static_cast<uint8_t>(r.buf[3]));
       if (r.used < static_cast<size_t>(4 + rtpLen)) break;
       const size_t skip = 4 + rtpLen;
       memmove(r.buf, r.buf + skip, r.used - skip);
@@ -2958,12 +3064,12 @@ bool pesExtractIv(const uint8_t* pes, size_t pesLen, uint8_t iv[16]) {
 
 struct AacPipeline {
   HAACDecoder dec = nullptr;
-  uint8_t* aacBuf = nullptr;         // kAacBufCap
+  uint8_t* aacBuf = nullptr;  // kAacBufCap
   size_t aacLen = 0;
-  int16_t* pcmOut = nullptr;         // 4096 shorts (max output from Helix with SBR)
-  int16_t* monoBuf = nullptr;        // 4097: [0] = prev last sample, [1..perCh] = current mono
-  int16_t* out16k = nullptr;         // 4096 shorts
-  int64_t posQ = 0;                  // Q32 read position relative to monoBuf[0]
+  int16_t* pcmOut = nullptr;   // 4096 shorts (max output from Helix with SBR)
+  int16_t* monoBuf = nullptr;  // 4097: [0] = prev last sample, [1..perCh] = current mono
+  int16_t* out16k = nullptr;   // 4096 shorts
+  int64_t posQ = 0;            // Q32 read position relative to monoBuf[0]
   int16_t savedPrev = 0;
   bool hasPrev = false;
   uint32_t lastRate = 0;
@@ -3112,7 +3218,10 @@ void mediaTaskBody(MediaArg& a) {
           got += n;
           continue;
         }
-        if (n == 0) { socketClosed = true; break; }
+        if (n == 0) {
+          socketClosed = true;
+          break;
+        }
         if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) continue;
         socketClosed = true;
         break;
@@ -3123,8 +3232,14 @@ void mediaTaskBody(MediaArg& a) {
         int hGot = 0;
         while (hGot < 1 && shared::running.load() && s_mediaGen.load() == generation) {
           const int n = static_cast<int>(recv(mediaSock, hdr + 3, 1, 0));
-          if (n > 0) { hGot = 1; break; }
-          if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) { socketClosed = true; break; }
+          if (n > 0) {
+            hGot = 1;
+            break;
+          }
+          if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
+            socketClosed = true;
+            break;
+          }
         }
         if (socketClosed || hdr[0] != 0x24) continue;
       }
@@ -3135,8 +3250,14 @@ void mediaTaskBody(MediaArg& a) {
       got = 0;
       while (got < rtpLen && shared::running.load() && s_mediaGen.load() == generation) {
         const int n = static_cast<int>(recv(mediaSock, rtpBuf + got, rtpLen - got, 0));
-        if (n > 0) { got += n; continue; }
-        if (n == 0) { socketClosed = true; break; }
+        if (n > 0) {
+          got += n;
+          continue;
+        }
+        if (n == 0) {
+          socketClosed = true;
+          break;
+        }
         if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) continue;
         socketClosed = true;
         break;
@@ -3146,7 +3267,10 @@ void mediaTaskBody(MediaArg& a) {
 
       if (!hasKey && (pktCount % 100 == 1)) {
         portENTER_CRITICAL(&keySpin);
-        if (hasStreamKey) { hasKey = true; memcpy(key, streamKey, 16); }
+        if (hasStreamKey) {
+          hasKey = true;
+          memcpy(key, streamKey, 16);
+        }
         portEXIT_CRITICAL(&keySpin);
       }
 
@@ -3178,7 +3302,10 @@ void mediaTaskBody(MediaArg& a) {
 
       const bool paused = audioPaused.load(std::memory_order_acquire);
       if (paused) {
-        if (!wasPausedPrev) { pesSt.remaining = 0; pesSt.iv[0] = 0; }
+        if (!wasPausedPrev) {
+          pesSt.remaining = 0;
+          pesSt.iv[0] = 0;
+        }
         p.aacLen = 0;
         p.hasPrev = false;
         p.posQ = 0;
@@ -3188,7 +3315,10 @@ void mediaTaskBody(MediaArg& a) {
       size_t off = 0;
       while (off + kTsSize <= totalTs) {
         uint8_t* tp = tsBuf + off;
-        if (tp[0] != kTsSync) { ++off; continue; }
+        if (tp[0] != kTsSync) {
+          ++off;
+          continue;
+        }
         const uint16_t pid = static_cast<uint16_t>(((tp[1] & 0x1F) << 8) | tp[2]);
         const uint8_t afc = (tp[3] >> 4) & 0x03;
         const bool pusi = (tp[1] & 0x40) != 0;
@@ -3417,8 +3547,10 @@ bool sendReceiverControl(const char* action, uint64_t value) {
   const char* key = nullptr;
   const bool isPause = strcmp(action, "pause") == 0;
   const bool isResume = strcmp(action, "resume") == 0 || strcmp(action, "play") == 0;
-  if (isPause) key = "key-pause";
-  else if (isResume) key = "key-resume";
+  if (isPause)
+    key = "key-pause";
+  else if (isResume)
+    key = "key-resume";
   else if (strcmp(action, "seek") == 0) {
     body[o++] = 8;
     memcpy(body + o, "key-seek", 8);
@@ -3456,11 +3588,15 @@ bool sendReceiverControl(const char* action, uint64_t value) {
     target = s_activeSession;
   } else {
     for (auto& s : s_sessions) {
-      if (s.inUse && s.hasSessionKey && s.sock >= 0) { target = &s; break; }
+      if (s.inUse && s.hasSessionKey && s.sock >= 0) {
+        target = &s;
+        break;
+      }
     }
   }
   int ret = -1;
-  if (target) ret = sendEncryptedLocked(target, kCmdNotify, nextNotifySeqLocked(target), body, static_cast<uint32_t>(o));
+  if (target)
+    ret = sendEncryptedLocked(target, kCmdNotify, nextNotifySeqLocked(target), body, static_cast<uint32_t>(o));
   xSemaphoreGive(s_sendMutex);
   return ret > 0;
 }
@@ -3477,4 +3613,3 @@ void enqueueReceiverControl(const char* action, const uint64_t value) {
 }  // namespace miplay::net
 
 #endif  // ESP_PLATFORM
-

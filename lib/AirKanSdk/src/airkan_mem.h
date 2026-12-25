@@ -14,14 +14,14 @@ extern "C" {
 
 #ifndef AIRKAN_NO_STDLIB
 #include <stdlib.h>
-#define airkan_malloc  malloc
-#define airkan_free    free
+#define airkan_malloc malloc
+#define airkan_free free
 #define airkan_realloc realloc
 #else
 /* 宿主必须实现这三个符号 */
-extern void *airkan_malloc(size_t size);
-extern void *airkan_realloc(void *ptr, size_t size);
-extern void  airkan_free(void *ptr);
+extern void* airkan_malloc(size_t size);
+extern void* airkan_realloc(void* ptr, size_t size);
+extern void airkan_free(void* ptr);
 #endif
 
 #ifdef __cplusplus

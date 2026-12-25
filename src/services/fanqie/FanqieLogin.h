@@ -1,9 +1,9 @@
 #pragma once
 
-#include "FanqieApi.h"  // Error
-
 #include <map>
 #include <string>
+
+#include "../FanqieApi.h"  // Error
 
 // QR-code login against fanqienovel.com (ByteDance passport), ported from the
 // verified flow in InkiChang/fanqie-KOReader qrlogin.lua:
@@ -35,10 +35,10 @@ struct QrState {
 Error beginLogin(QrState& st);
 
 enum class PollResult : uint8_t {
-  Waiting,   // status "new": nobody scanned yet
-  Scanned,   // scanned / confirming: user action on the phone
-  Expired,   // caller must beginLogin() again
-  Done,      // session cookie obtained and persisted
+  Waiting,  // status "new": nobody scanned yet
+  Scanned,  // scanned / confirming: user action on the phone
+  Expired,  // caller must beginLogin() again
+  Done,     // session cookie obtained and persisted
 };
 
 // One poll round (network call). Call every ~2 s until Done / Expired.

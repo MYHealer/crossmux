@@ -2,9 +2,9 @@
 
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 
-#include <cstdint>
-
 #include <I18n.h>
+
+#include <cstdint>
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"

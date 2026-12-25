@@ -1,10 +1,20 @@
 #pragma once
 
-#include <WiFi.h>
+// Shared MiPlay receiver switch logic for the Apps grid toggle and the player
+// settings popup. The receiver needs Wi-Fi STA; when it is not up yet we start
+// the association asynchronously with the last saved credential and let the
+// calling activity poll pumpReceiverSwitch() from loop() until it connects.
+//
+// Without the CROSSMUX_CAP_MIPLAY capability the header compiles to no-ops so
+// environments whose SDK lacks the MiPlay dependencies (mbedtls etc.) never
+// pull in lib/MiPlay.
+
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 
 #include <GfxRenderer.h>
 #include <Logging.h>
 #include <MiPlay.h>
+#include <WiFi.h>
 
 #include "NetworkStartup.h"
 #include "WifiCredentialStore.h"
@@ -14,10 +24,6 @@
 #include <MiShare.h>
 #endif
 
-// Shared MiPlay receiver switch logic for the Apps grid toggle and the player
-// settings popup. The receiver needs Wi-Fi STA; when it is not up yet we start
-// the association asynchronously with the last saved credential and let the
-// calling activity poll pumpReceiverSwitch() from loop() until it connects.
 namespace receiver_switch {
 
 enum class PumpState : uint8_t {
@@ -107,3 +113,19 @@ inline bool airkanOn() {
 }
 
 }  // namespace receiver_switch
+
+#else  // !CROSSMUX_CAP_MIPLAY: no-op stubs
+
+namespace receiver_switch {
+
+enum class PumpState : uint8_t { Idle, AwaitingWifi };
+
+inline PumpState pumpState() { return PumpState::Idle; }
+inline bool receiverStartedDuringWait() { return false; }
+inline bool toggleReceiver(GfxRenderer&) { return false; }
+inline bool airkanOn() { return false; }
+inline void pumpReceiverSwitch() {}
+
+}  // namespace receiver_switch
+
+#endif  // CROSSMUX_CAP_MIPLAY

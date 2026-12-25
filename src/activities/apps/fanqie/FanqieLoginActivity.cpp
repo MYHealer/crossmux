@@ -78,8 +78,7 @@ void FanqieLoginActivity::poll() {
 void FanqieLoginActivity::loop() {
   int x = 0;
   int y = 0;
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      mappedInput.wasScreenTapped(x, y)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
     finish();
     return;
   }
@@ -117,21 +116,31 @@ void FanqieLoginActivity::render(RenderLock&&) {
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
-                 tr(STR_TOMATO_QR_TITLE), nullptr);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_TOMATO_QR_TITLE),
+                 nullptr);
 
   const int statusY = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
   const char* status = nullptr;
   switch (phase_) {
     case Phase::GettingQr:
-    case Phase::RefreshingQr: status = tr(STR_TOMATO_QR_FETCHING); break;
-    case Phase::ShowingQr: status = tr(STR_TOMATO_QR_WAITING); break;
-    case Phase::Scanned: status = tr(STR_TOMATO_QR_SCANNED); break;
-    case Phase::Done: status = tr(STR_TOMATO_QR_SUCCESS); break;
-    case Phase::Failed: status = errorText_.c_str(); break;
+    case Phase::RefreshingQr:
+      status = tr(STR_TOMATO_QR_FETCHING);
+      break;
+    case Phase::ShowingQr:
+      status = tr(STR_TOMATO_QR_WAITING);
+      break;
+    case Phase::Scanned:
+      status = tr(STR_TOMATO_QR_SCANNED);
+      break;
+    case Phase::Done:
+      status = tr(STR_TOMATO_QR_SUCCESS);
+      break;
+    case Phase::Failed:
+      status = errorText_.c_str();
+      break;
   }
-  UITheme::drawCenteredWrappedText(renderer, Rect{20, statusY, static_cast<int>(pageWidth) - 40, 48},
-                                   UI_12_FONT_ID, status, 2);
+  UITheme::drawCenteredWrappedText(renderer, Rect{20, statusY, static_cast<int>(pageWidth) - 40, 48}, UI_12_FONT_ID,
+                                   status, 2);
 
   if (phase_ == Phase::ShowingQr || phase_ == Phase::Scanned) {
     const int qrSize = static_cast<int>(pageWidth < pageHeight ? pageWidth : pageHeight) - 80;

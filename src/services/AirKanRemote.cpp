@@ -16,17 +16,19 @@
 #define AIRKAN_PORT_ESP32 1
 #endif
 #include <airkan.h>
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 
+#include "AirKanKeyRouter.h"
 #include "NetworkStartup.h"
 #include "WifiCredentialStore.h"
 #include "activities/ActivityManager.h"
 #include "services/RemoteActionDispatch.h"
-#include "AirKanKeyRouter.h"
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
+
 #include "activities/apps/miplay/MiPlayUiEvents.h"
 #endif
 #include "util/RemoteButtonInput.h"
@@ -311,7 +313,13 @@ bool loop() {
       [] { miplay_ui::requestSettingsPopupFlag() = true; },
       [] { miplay_ui::requestClosePlayerFlag() = true; },
 #else
-      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+      nullptr,
+      nullptr,
+      nullptr,
+      nullptr,
+      nullptr,
+      nullptr,
+      nullptr,
 #endif
       [] { remote_action::deliver(bleturner::Action::PrevPage); },
       [] { remote_action::deliver(bleturner::Action::NextPage); },
@@ -325,9 +333,8 @@ bool loop() {
   int guard = 0;
   while (xQueueReceive(s_keyQueue, &key, 0) == pdTRUE && guard++ < 8) {
     acted = true;
-    const auto target = activityManager.isCurrentActivityNamed("MiPlay")
-                            ? airkan_router::RouteTarget::Music
-                            : airkan_router::RouteTarget::Reading;
+    const auto target = activityManager.isCurrentActivityNamed("MiPlay") ? airkan_router::RouteTarget::Music
+                                                                         : airkan_router::RouteTarget::Reading;
     airkan_router::routeKey(key, target, kOps);
   }
   return acted;
@@ -362,7 +369,7 @@ void acknowledgeLinkNote() {}
 
 #endif  // ESP_PLATFORM
 
-#else  // !CROSSMUX_CAP_AIRKAN
+#else   // !CROSSMUX_CAP_AIRKAN
 namespace airkan_remote {
 LinkNote linkNote() { return LinkNote::None; }
 void acknowledgeLinkNote() {}

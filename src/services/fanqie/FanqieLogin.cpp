@@ -1,16 +1,15 @@
 #include "FanqieLogin.h"
 
-#include "FanqieText.h"
-
 #include <HalStorage.h>
 #include <Logging.h>
-
 #include <WeReadHttpClient.h>
 
 #include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <vector>
+
+#include "FanqieText.h"
 
 namespace fanqie {
 namespace login {
@@ -33,8 +32,8 @@ std::string urlencode(const std::string& s) {
   std::string out;
   out.reserve(s.size() * 3);
   for (const unsigned char c : s) {
-    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-        c == '-' || c == '_' || c == '.' || c == '~') {
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
+        c == '.' || c == '~') {
       out += static_cast<char>(c);
     } else {
       out += '%';
@@ -124,7 +123,7 @@ struct Response {
 Response get(const char* url, const std::map<std::string, std::string>& jar, const char* csrf) {
   Response r;
   std::string cookie = cookieHeader(jar);
-  WeReadHttpClient::Header headers[] = {
+  const WeReadHttpClient::Header headers[] = {
       {"User-Agent", kUa},
       {"Cookie", cookie.c_str()},
       {"x-tt-passport-csrf-token", csrf != nullptr ? csrf : ""},
@@ -142,8 +141,10 @@ Response get(const char* url, const std::map<std::string, std::string>& jar, con
         return true;
       },
       [&r](const char* name, const char* value) {
-        if (ieq(name, "set-cookie")) r.setCookies.emplace_back(name, value);
-        else if (ieq(name, "location")) r.location = value;
+        if (ieq(name, "set-cookie"))
+          r.setCookies.emplace_back(name, value);
+        else if (ieq(name, "location"))
+          r.location = value;
       },
       r.status);
   r.networkError = result != WeReadHttpClient::Result::Ok;
@@ -157,8 +158,9 @@ const std::string* jarValue(const std::map<std::string, std::string>& jar, const
 
 std::string commonParams(const char* extraKey, const char* extraValue) {
   // ByteDance passport SDK common parameters (qrlogin.lua COMMON_PARAMS).
-  std::string s = "passport_jssdk_version=3.0.16&passport_jssdk_type=normal&aid=2503&language=zh&"
-                  "account_sdk_source=web";
+  std::string s =
+      "passport_jssdk_version=3.0.16&passport_jssdk_type=normal&aid=2503&language=zh&"
+      "account_sdk_source=web";
   if (extraKey != nullptr) {
     s += '&';
     s += extraKey;
@@ -196,8 +198,10 @@ Error beginLogin(QrState& st) {
   st.token.clear();
   st.qrcodeUrl.clear();
   while (scan.next()) {
-    if (scan.key() == "token" && scan.valueIsString()) st.token = scan.value();
-    else if (scan.key() == "qrcode_index_url" && scan.valueIsString()) st.qrcodeUrl = scan.value();
+    if (scan.key() == "token" && scan.valueIsString())
+      st.token = scan.value();
+    else if (scan.key() == "qrcode_index_url" && scan.valueIsString())
+      st.qrcodeUrl = scan.value();
   }
   if (st.token.empty() || st.qrcodeUrl.empty()) return Error::Protocol;
   return Error::Ok;
@@ -248,7 +252,8 @@ Error pollLogin(QrState& st, PollResult& result) {
     // nested keys surface flat anyway.)
     PairScanner scan(resp.body);
     while (scan.next()) {
-      if (scan.key() == "status" && scan.valueIsString() && status.empty()) status = scan.value();
+      if (scan.key() == "status" && scan.valueIsString() && status.empty())
+        status = scan.value();
       else if (scan.key() == "redirect_url" && scan.valueIsString() && redirectUrl.empty()) {
         redirectUrl = scan.value();
       }

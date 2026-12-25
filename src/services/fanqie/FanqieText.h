@@ -37,9 +37,12 @@ inline uint32_t hex4(const char* p) {
   for (int i = 0; i < 4; ++i) {
     const char c = p[i];
     v <<= 4;
-    if (c >= '0' && c <= '9') v |= c - '0';
-    else if (c >= 'a' && c <= 'f') v |= c - 'a' + 10;
-    else if (c >= 'A' && c <= 'F') v |= c - 'A' + 10;
+    if (c >= '0' && c <= '9')
+      v |= c - '0';
+    else if (c >= 'a' && c <= 'f')
+      v |= c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F')
+      v |= c - 'A' + 10;
   }
   return v;
 }
@@ -61,14 +64,30 @@ inline bool readJsonString(const std::string& body, size_t i, std::string& out, 
       if (i >= body.size()) break;
       const char e = body[i];
       switch (e) {
-        case '"': out += '"'; break;
-        case '\\': out += '\\'; break;
-        case '/': out += '/'; break;
-        case 'b': out += '\b'; break;
-        case 'f': out += '\f'; break;
-        case 'n': out += '\n'; break;
-        case 'r': out += '\r'; break;
-        case 't': out += '\t'; break;
+        case '"':
+          out += '"';
+          break;
+        case '\\':
+          out += '\\';
+          break;
+        case '/':
+          out += '/';
+          break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
         case 'u': {
           if (i + 4 < body.size()) {
             uint32_t cp = hex4(body.c_str() + i + 1);
@@ -84,7 +103,9 @@ inline bool readJsonString(const std::string& body, size_t i, std::string& out, 
           }
           break;
         }
-        default: out += e; break;
+        default:
+          out += e;
+          break;
       }
       ++i;
       continue;
@@ -181,18 +202,25 @@ inline std::string stripHtml(const std::string& html) {
       const size_t semi = html.find(';', i);
       if (semi != std::string::npos && semi - i <= 10) {
         const std::string ent = html.substr(i + 1, semi - i - 1);
-        if (ent == "nbsp") out += ' ';
-        else if (ent == "amp") out += '&';
-        else if (ent == "lt") out += '<';
-        else if (ent == "gt") out += '>';
-        else if (ent == "quot") out += '"';
-        else if (ent == "apos") out += '\'';
-        else if (ent == "ldquo" || ent == "rdquo") out += '"';
-        else if (ent == "lsquo" || ent == "rsquo") out += '\'';
+        if (ent == "nbsp")
+          out += ' ';
+        else if (ent == "amp")
+          out += '&';
+        else if (ent == "lt")
+          out += '<';
+        else if (ent == "gt")
+          out += '>';
+        else if (ent == "quot")
+          out += '"';
+        else if (ent == "apos")
+          out += '\'';
+        else if (ent == "ldquo" || ent == "rdquo")
+          out += '"';
+        else if (ent == "lsquo" || ent == "rsquo")
+          out += '\'';
         else if (!ent.empty() && ent[0] == '#') {
-          const unsigned long cp =
-              strtoul(ent.c_str() + (ent[1] == 'x' || ent[1] == 'X' ? 2 : 1), nullptr,
-                      (ent[1] == 'x' || ent[1] == 'X') ? 16 : 10);
+          const unsigned long cp = strtoul(ent.c_str() + (ent[1] == 'x' || ent[1] == 'X' ? 2 : 1), nullptr,
+                                           (ent[1] == 'x' || ent[1] == 'X') ? 16 : 10);
           appendUtf8(out, cp);
         }
         i = semi;

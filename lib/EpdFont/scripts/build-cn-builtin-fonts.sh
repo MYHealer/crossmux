@@ -32,7 +32,10 @@ STAGING_DIR=$(mktemp -d "../builtinFonts/.cjk-stage.XXXXXX")
 trap 'rm -rf "$STAGING_DIR"' EXIT
 cp cn_common_chars.txt cn_i18n_chars.txt "$STAGING_DIR/"
 
-SOURCE_OTF="../builtinFonts/source/NotoSansSC/NotoSansSC-Regular.otf"
+# Default CJK source font; override with CJK_SOURCE_OTF to swap families
+# (e.g. MiSans) without touching this script. The path is relative to this
+# directory when it does not start with "/".
+SOURCE_OTF="${CJK_SOURCE_OTF:-../builtinFonts/source/NotoSansSC/NotoSansSC-Regular.otf}"
 # Frequency-ranked subset produced by build_cn_charset.py. Defaults to the
 # top 3500 most common Chinese characters by wordfreq Zipf score, plus every
 # CJK ideograph used in the Chinese i18n strings (force-included so UI text

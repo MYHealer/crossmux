@@ -135,7 +135,8 @@ bool convertDownloadedCover() {
   HalFile input;
   HalFile output;
   bool ok = false;
-  if (Storage.openFileForRead("MIP", kCoverRawPath, input) && Storage.openFileForWrite("MIP", kCoverPartBmpPath, output)) {
+  if (Storage.openFileForRead("MIP", kCoverRawPath, input) &&
+      Storage.openFileForWrite("MIP", kCoverPartBmpPath, output)) {
     if (isJpeg) {
       ok = JpegToBmpConverter::jpegFileToBmpStreamWithSize(input, output, kCoverPixelSize, kCoverPixelSize);
     } else {
@@ -329,7 +330,8 @@ void MiPlayActivity::openSettingsPopup() {
 #else
   const bool akOn = false;
 #endif
-  items.push_back(std::string(tr(STR_MIPLAY_RECEIVER)) + "：" + (miplay::running() ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF)));
+  items.push_back(std::string(tr(STR_MIPLAY_RECEIVER)) + "：" +
+                  (miplay::running() ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF)));
   items.push_back(std::string(tr(STR_MIPLAY_AIRKAN)) + "：" + (akOn ? tr(STR_MIPLAY_ON) : tr(STR_MIPLAY_OFF)));
   optionPopup.show(StrId::STR_MIPLAY_SETTINGS, items, 0, [this](int idx) {
     if (idx == 0) {
@@ -534,7 +536,8 @@ void MiPlayActivity::drawCoverArt(const Rect& box) const {
       if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
         const int bw = bitmap.getWidth();
         const int bh = bitmap.getHeight();
-        const float scale = std::min({1.0f, static_cast<float>(inner.width) / bw, static_cast<float>(inner.height) / bh});
+        const float scale =
+            std::min({1.0f, static_cast<float>(inner.width) / bw, static_cast<float>(inner.height) / bh});
         const int w = std::max(1, static_cast<int>(bw * scale));
         const int h = std::max(1, static_cast<int>(bh * scale));
         const int drawX = inner.x + (inner.width - w) / 2;
@@ -722,7 +725,8 @@ void MiPlayActivity::render(RenderLock&&) {
   renderer.fillRect(knobX, trackY - 6, 4, 14, true);
   renderer.drawText(UI_12_FONT_ID, sliderX + sliderW + 12, y, volPct);
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_MIPLAY_PLAYPAUSE), tr(STR_MIPLAY_PREV), tr(STR_MIPLAY_NEXT));
+  const auto labels =
+      mappedInput.mapLabels(tr(STR_BACK), tr(STR_MIPLAY_PLAYPAUSE), tr(STR_MIPLAY_PREV), tr(STR_MIPLAY_NEXT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   const bool doClean = cleanRefreshPending_ || fastRefreshesSinceClean_ >= 11;

@@ -29,8 +29,7 @@ constexpr ModeRow MODE_ROWS[] = {
     {NetworkMode::MISHARE, StrId::STR_MISHARE_TITLE, StrId::STR_MISHARE_DESC, UIIcon::Transfer},
 #endif
 };
-static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) ==
-              NetworkModeSelectionActivity::MAX_ITEM_COUNT_MISHARE);
+static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionActivity::MAX_ITEM_COUNT_MISHARE);
 }  // namespace
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

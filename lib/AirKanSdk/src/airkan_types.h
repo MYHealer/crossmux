@@ -5,8 +5,8 @@
 #ifndef AIRKAN_TYPES_H
 #define AIRKAN_TYPES_H
 
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {

@@ -81,8 +81,8 @@ Rect FanqieNovelActivity::contentRect() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   Rect content = pageContentRect();
   content.y += static_cast<int>(metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing);
-  content.height -=
-      static_cast<int>(metrics.topPadding + metrics.headerHeight + metrics.buttonHintsHeight + metrics.verticalSpacing * 2);
+  content.height -= static_cast<int>(metrics.topPadding + metrics.headerHeight + metrics.buttonHintsHeight +
+                                     metrics.verticalSpacing * 2);
   if (content.height < 40) content.height = 40;
   return content;
 }
@@ -109,9 +109,12 @@ void FanqieNovelActivity::drawFooter() {
 int FanqieNovelActivity::listCount() const {
   switch (state_) {
     case State::DirectHome:
-    case State::BookMenu: return static_cast<int>(rowActions_.size());
-    case State::ShelfList: return static_cast<int>(shelf_.size());
-    default: return 0;
+    case State::BookMenu:
+      return static_cast<int>(rowActions_.size());
+    case State::ShelfList:
+      return static_cast<int>(shelf_.size());
+    default:
+      return 0;
   }
 }
 
@@ -196,15 +199,16 @@ void FanqieNovelActivity::buildScreen(UiScreen& screen) {
       UITheme::drawCenteredWrappedText(renderer, content, UI_12_FONT_ID, line, 2);
       const int titleLine = renderer.getLineHeight(UI_12_FONT_ID);
       const int bodyY = content.y + titleLine * 4;
-      UITheme::drawCenteredWrappedText(
-          renderer, Rect{content.x, bodyY, content.width, renderer.getLineHeight(UI_10_FONT_ID) * 2}, UI_10_FONT_ID,
-          lastChapterTitle_.c_str(), 2);
+      UITheme::drawCenteredWrappedText(renderer,
+                                       Rect{content.x, bodyY, content.width, renderer.getLineHeight(UI_10_FONT_ID) * 2},
+                                       UI_10_FONT_ID, lastChapterTitle_.c_str(), 2);
       const int barW = content.width - 24;
       const int barX = content.x + 12;
       const int barY = content.y + content.height - 12;
       renderer.fillRect(barX, barY, barW, 3, true);
       if (downloadTotal_ > 0 && downloadNext_ > 0) {
-        const int fillW = std::min(barW, static_cast<int>((static_cast<int64_t>(barW) * downloadNext_) / downloadTotal_));
+        const int fillW =
+            std::min(barW, static_cast<int>((static_cast<int64_t>(barW) * downloadNext_) / downloadTotal_));
         renderer.fillRect(barX, barY, fillW, 3, false);
       }
       break;
@@ -291,8 +295,7 @@ void FanqieNovelActivity::startQrLogin() {
 
 void FanqieNovelActivity::startSearch() {
   app.clearTapFlash();
-  auto keyboard =
-      makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_TOMATO_SEARCH), "", 32);
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_TOMATO_SEARCH), "", 32);
   if (!keyboard) return;
   startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
     if (result.isCancelled) {
@@ -481,7 +484,8 @@ void FanqieNovelActivity::loop() {
     Storage.ensureDirectoryExists(kBooksDir);
     if (!resumeFromMeta_) {
       downloadNext_ = 0;
-      downloadTotal_ = pendingWholeBook_ ? static_cast<int>(toc_.size()) : std::min<int>(20, static_cast<int>(toc_.size()));
+      downloadTotal_ =
+          pendingWholeBook_ ? static_cast<int>(toc_.size()) : std::min<int>(20, static_cast<int>(toc_.size()));
       Storage.remove(bookTxtPath(curBook_.bookId).c_str());
     } else {
       downloadNext_ = std::min(downloadedCount_, static_cast<int>(toc_.size()));

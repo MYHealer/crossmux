@@ -1,9 +1,9 @@
 #pragma once
 
-#include "FanqieApi.h"  // Error, ShelfBook, TocItem
-
 #include <string>
 #include <vector>
+
+#include "../FanqieApi.h"  // Error, ShelfBook, TocItem
 
 // Direct fanqienovel.com web client - no self-hosted proxy needed.
 //

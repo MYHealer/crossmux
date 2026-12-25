@@ -11,7 +11,7 @@ class GfxRenderer;
 // as the BLE page-turner remote (never touches BLE).
 namespace airkan_remote {
 
-void begin();  // load persisted enabled flag (call once from setup)
+void begin();    // load persisted enabled flag (call once from setup)
 bool enabled();  // persisted user preference
 
 // Request start. Connects STA in the background (saved credentials or existing

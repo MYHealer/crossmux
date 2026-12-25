@@ -92,6 +92,7 @@ SET_LOOP_TASK_STACK_SIZE(24 * 1024)
 
 #if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
+
 #include "NetworkStartup.h"
 #endif
 
@@ -599,8 +600,8 @@ bool s_popMiPlayPending = false;
 
 void handleMiPlayCastAutomation() {
   const auto snap = miplay::snapshot();
-  const bool castActive = snap.running && snap.connected &&
-                         (snap.mediaActive || snap.state == miplay::PlayState::Playing);
+  const bool castActive =
+      snap.running && snap.connected && (snap.mediaActive || snap.state == miplay::PlayState::Playing);
   const uint32_t now = millis();
   const bool onMusicScreen = activityManager.isCurrentActivityNamed("MiPlay");
 
@@ -619,8 +620,7 @@ void handleMiPlayCastAutomation() {
 
   // Auto-open on external casting start (600 ms metadata settle).
   if (castActive && !onMusicScreen && !s_pushMiPlayPending && !miplay_ui::suppressAutoOpenFlag() &&
-      !activityManager.requiresExclusiveStorageLoop() && s_castActiveSinceMs != 0 &&
-      now - s_castActiveSinceMs >= 600) {
+      !activityManager.requiresExclusiveStorageLoop() && s_castActiveSinceMs != 0 && now - s_castActiveSinceMs >= 600) {
     s_pushMiPlayPending = true;
     miplay_ui::autoPushedFlag() = true;
     activityManager.pushMiPlay();
@@ -1452,8 +1452,10 @@ void loop() {
           if (!cred) cred = WIFI_STORE.getCredentialAt(0);
           if (cred && NetworkStartup::setMode(renderer, WIFI_STA)) {
             WiFi.persistent(false);
-            if (cred->password.empty()) WiFi.begin(cred->ssid.c_str());
-            else WiFi.begin(cred->ssid.c_str(), cred->password.c_str());
+            if (cred->password.empty())
+              WiFi.begin(cred->ssid.c_str());
+            else
+              WiFi.begin(cred->ssid.c_str(), cred->password.c_str());
             s_serialMiPlayPending = true;
             s_serialMiPlayStartMs = millis();
           }

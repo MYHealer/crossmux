@@ -1,17 +1,15 @@
 #include "Abogus.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <cstdlib>
 
 namespace fanqie {
 namespace {
 
-constexpr char kAlphabetS3[] =
-    "ckdp1h4ZKsUB80/Mfvw36XIgR25+WQAlEi7NLboqYTOPuzmFjJnryx9HVGDaStCe";
-constexpr char kAlphabetS4[] =
-    "Dkdpgh2ZmsQB80/MfvV36XI1R45-WUAlEixNLwoqYTOPuzKFjJnry79HbGcaStCe";
+constexpr char kAlphabetS3[] = "ckdp1h4ZKsUB80/Mfvw36XIgR25+WQAlEi7NLboqYTOPuzmFjJnryx9HVGDaStCe";
+constexpr char kAlphabetS4[] = "Dkdpgh2ZmsQB80/MfvV36XI1R45-WUAlEixNLwoqYTOPuzKFjJnry79HbGcaStCe";
 constexpr const char* kEndString = "cus";
 
 // ---------------------------------------------------------------- SM3 ----
@@ -25,12 +23,11 @@ inline uint32_t p1(uint32_t x) { return x ^ rotl(x, 15) ^ rotl(x, 23); }
 void sm3Compress(uint32_t v[8], const uint8_t block[64]) {
   uint32_t w[68], wp[64];
   for (int i = 0; i < 16; ++i) {
-    w[i] = (uint32_t(block[i * 4]) << 24) | (uint32_t(block[i * 4 + 1]) << 16) |
-           (uint32_t(block[i * 4 + 2]) << 8) | uint32_t(block[i * 4 + 3]);
+    w[i] = (uint32_t(block[i * 4]) << 24) | (uint32_t(block[i * 4 + 1]) << 16) | (uint32_t(block[i * 4 + 2]) << 8) |
+           uint32_t(block[i * 4 + 3]);
   }
   for (int i = 16; i < 68; ++i) {
-    w[i] = p1(w[i - 16] ^ w[i - 9] ^ rotl(w[i - 3], 15)) ^ rotl(w[i - 13], 7) ^
-           w[i - 6];
+    w[i] = p1(w[i - 16] ^ w[i - 9] ^ rotl(w[i - 3], 15)) ^ rotl(w[i - 13], 7) ^ w[i - 6];
   }
   for (int i = 0; i < 64; ++i) wp[i] = w[i] ^ w[i + 4];
 
@@ -54,8 +51,14 @@ void sm3Compress(uint32_t v[8], const uint8_t block[64]) {
     f = e;
     e = p0(tt2);
   }
-  v[0] ^= a; v[1] ^= b; v[2] ^= c; v[3] ^= d;
-  v[4] ^= e; v[5] ^= f; v[6] ^= g; v[7] ^= h;
+  v[0] ^= a;
+  v[1] ^= b;
+  v[2] ^= c;
+  v[3] ^= d;
+  v[4] ^= e;
+  v[5] ^= f;
+  v[6] ^= g;
+  v[7] ^= h;
 }
 
 void sm3Hash(const uint8_t* data, size_t len, uint8_t out[32]) {
@@ -121,18 +124,18 @@ std::string hexBytes(const std::string& s) {
 
 }  // namespace
 
-Abogus::Abogus(const char* userAgent) : ua_(userAgent ? userAgent : "") {
-  // Fixed browser info: a desktop Chrome window on Win32. The server cannot
-  // distinguish fixed values from randomized ones.
-  browser_ =
-      "1920|1080|1920|1080|0|0|0|0|1920|1080|1920|1080|1920|1080|24|24|Win32";
-  browserLen_ = (uint32_t)browser_.size();
+Abogus::Abogus(const char* userAgent)
+    : ua_(userAgent ? userAgent : ""),
+      // Fixed browser info: a desktop Chrome window on Win32. The server cannot
+      // distinguish fixed values from randomized ones.
+      browser_("1920|1080|1920|1080|0|0|0|0|1920|1080|1920|1080|1920|1080|24|24|Win32"),
+      browserLen_((uint32_t)browser_.size()) {
   initUaCode();
 }
 
 #ifdef ABOGUS_TEST
-void Abogus::setTestVector(uint64_t startMs, uint32_t r1, uint32_t r2,
-                           uint32_t r3, uint32_t endDelta, uint32_t screenY) {
+void Abogus::setTestVector(uint64_t startMs, uint32_t r1, uint32_t r2, uint32_t r3, uint32_t endDelta,
+                           uint32_t screenY) {
   testMode_ = true;
   testStartMs_ = startMs;
   testR_[0] = r1;
@@ -179,17 +182,15 @@ std::string Abogus::rc4(const std::string& data, const std::string& key) {
 }
 
 // Custom base64 over the given alphabet, matching abogus.py generate_result.
-std::string Abogus::generateResult(const std::string& s, const char* alphabet) const {
+std::string Abogus::generateResult(const std::string& s, const char* alphabet) {
   std::string r;
   const size_t n = s.size();
   for (size_t i = 0; i < n; i += 3) {
     uint32_t value;
     if (i + 2 < n) {
-      value = (uint32_t(uint8_t(s[i])) << 16) |
-              (uint32_t(uint8_t(s[i + 1])) << 8) | uint32_t(uint8_t(s[i + 2]));
+      value = (uint32_t(uint8_t(s[i])) << 16) | (uint32_t(uint8_t(s[i + 1])) << 8) | uint32_t(uint8_t(s[i + 2]));
     } else if (i + 1 < n) {
-      value =
-          (uint32_t(uint8_t(s[i])) << 16) | (uint32_t(uint8_t(s[i + 1])) << 8);
+      value = (uint32_t(uint8_t(s[i])) << 16) | (uint32_t(uint8_t(s[i + 1])) << 8);
     } else {
       value = uint32_t(uint8_t(s[i])) << 16;
     }
@@ -210,8 +211,7 @@ void Abogus::initUaCode() {
   // key = "\x00\x01\x0e" (chr(int(x)) of [0.00390625, 1, 14])
   const std::string enc = rc4(ua_, std::string("\x00\x01\x0e", 3));
   const std::string b64 = generateResult(enc, kAlphabetS3);
-  const std::string digest =
-      sm3Bytes(reinterpret_cast<const uint8_t*>(b64.data()), b64.size());
+  const std::string digest = sm3Bytes(reinterpret_cast<const uint8_t*>(b64.data()), b64.size());
   memcpy(uaCode_, digest.data(), 32);
 }
 
@@ -253,8 +253,7 @@ std::string Abogus::generateABogus(const std::string& urlParams) {
   const uint64_t endMs = startMs + delta;
 
   auto doubleSm3 = [](const std::string& input) {
-    const std::string h1 =
-        sm3Bytes(reinterpret_cast<const uint8_t*>(input.data()), input.size());
+    const std::string h1 = sm3Bytes(reinterpret_cast<const uint8_t*>(input.data()), input.size());
     return sm3Bytes(reinterpret_cast<const uint8_t*>(h1.data()), 32);
   };
   const std::string paramsArr = doubleSm3(urlParams + kEndString);
@@ -304,11 +303,25 @@ std::string Abogus::generateABogus(const std::string& urlParams) {
   set(39, 1);
   set(40, browserLen_);
   // constants
-  set(2, 0); set(3, 0); set(4, 0); set(5, 0);
-  set(9, 0); set(12, 0); set(13, 0); set(14, 0);
-  set(16, 0); set(22, 0); set(23, 0); set(24, 0); set(25, 0);
-  set(27, 0); set(28, 0); set(32, 0);
-  set(41, 0); set(42, 0); set(43, 0);
+  set(2, 0);
+  set(3, 0);
+  set(4, 0);
+  set(5, 0);
+  set(9, 0);
+  set(12, 0);
+  set(13, 0);
+  set(14, 0);
+  set(16, 0);
+  set(22, 0);
+  set(23, 0);
+  set(24, 0);
+  set(25, 0);
+  set(27, 0);
+  set(28, 0);
+  set(32, 0);
+  set(41, 0);
+  set(42, 0);
+  set(43, 0);
 
   // XOR checksum over the 44 bytes.
   uint8_t check = 0;

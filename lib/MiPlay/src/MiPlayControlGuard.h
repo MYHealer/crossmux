@@ -10,8 +10,7 @@ namespace miplay_ctrl {
 class TrackSkipDebouncer {
  public:
   bool accept(const int direction, const uint32_t nowMs) {
-    if (direction == lastDir_ && lastMs_ != 0 &&
-        static_cast<uint32_t>(nowMs - lastMs_) < kWindowMs) {
+    if (direction == lastDir_ && lastMs_ != 0 && static_cast<uint32_t>(nowMs - lastMs_) < kWindowMs) {
       return false;
     }
     lastDir_ = direction;

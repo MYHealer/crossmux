@@ -43,12 +43,12 @@
     tns.c - apply TNS to spectrum
  **************************************************************************************/
 
-#include "coder.h"
 #include "assembly.h"
+#include "coder.h"
 
-#define FBITS_LPC_COEFS	20
+#define FBITS_LPC_COEFS 20
 
-//fb
+// fb
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnarrowing"
 
@@ -91,28 +91,28 @@ static const int invQuant4[16] PROGMEM = {
                 to ensure no intermediate overflow in all-pole filter, set
                   FBITS_LPC_COEFS such that number of guard bits >= log2(max order)
  **************************************************************************************/
-static void DecodeLPCCoefs(int order, int res, signed char *filtCoef, int *a, int *b) {
-    int i, m, t;
-    const int *invQuantTab;
+static void DecodeLPCCoefs(int order, int res, signed char* filtCoef, int* a, int* b) {
+  int i, m, t;
+  const int* invQuantTab;
 
-    if (res == 3) {
-        invQuantTab = invQuant3;
-    } else if (res == 4) {
-        invQuantTab = invQuant4;
-    } else {
-        return;
-    }
+  if (res == 3) {
+    invQuantTab = invQuant3;
+  } else if (res == 4) {
+    invQuantTab = invQuant4;
+  } else {
+    return;
+  }
 
-    for (m = 0; m < order; m++) {
-        t = invQuantTab[filtCoef[m] & 0x0f];	/* t = Q31 */
-        for (i = 0; i < m; i++) {
-            b[i] = a[i] - (MULSHIFT32(t, a[m - i - 1]) << 1);
-        }
-        for (i = 0; i < m; i++) {
-            a[i] = b[i];
-        }
-        a[m] = t >> (31 - FBITS_LPC_COEFS);
+  for (m = 0; m < order; m++) {
+    t = invQuantTab[filtCoef[m] & 0x0f]; /* t = Q31 */
+    for (i = 0; i < m; i++) {
+      b[i] = a[i] - (MULSHIFT32(t, a[m - i - 1]) << 1);
     }
+    for (i = 0; i < m; i++) {
+      a[i] = b[i];
+    }
+    a[m] = t >> (31 - FBITS_LPC_COEFS);
+  }
 }
 
 /**************************************************************************************
@@ -135,45 +135,45 @@ static void DecodeLPCCoefs(int order, int res, signed char *filtCoef, int *a, in
                 gains 0 int bits
                 history buffer does not need to be preserved between regions
  **************************************************************************************/
-static int FilterRegion(int size, int dir, int order, int *audioCoef, int *a, int *hist) {
-    int i, j, y, hi32, inc, gbMask;
-    U64 sum64;
+static int FilterRegion(int size, int dir, int order, int* audioCoef, int* a, int* hist) {
+  int i, j, y, hi32, inc, gbMask;
+  U64 sum64;
 
-    /* init history to 0 every time */
-    for (i = 0; i < order; i++) {
-        hist[i] = 0;
+  /* init history to 0 every time */
+  for (i = 0; i < order; i++) {
+    hist[i] = 0;
+  }
+
+  sum64.w64 = 0; /* avoid warning */
+  gbMask = 0;
+  inc = (dir ? -1 : 1);
+  do {
+    /* sum64 = a0*y[n] = 1.0*y[n] */
+    y = *audioCoef;
+    sum64.r.hi32 = y >> (32 - FBITS_LPC_COEFS);
+    sum64.r.lo32 = y << FBITS_LPC_COEFS;
+
+    /* sum64 += (a1*y[n-1] + a2*y[n-2] + ... + a[order-1]*y[n-(order-1)]) */
+    for (j = order - 1; j > 0; j--) {
+      sum64.w64 = MADD64(sum64.w64, hist[j], a[j]);
+      hist[j] = hist[j - 1];
+    }
+    sum64.w64 = MADD64(sum64.w64, hist[0], a[0]);
+    y = (sum64.r.hi32 << (32 - FBITS_LPC_COEFS)) | (sum64.r.lo32 >> FBITS_LPC_COEFS);
+
+    /* clip output (rare) */
+    hi32 = sum64.r.hi32;
+    if ((hi32 >> 31) != (hi32 >> (FBITS_LPC_COEFS - 1))) {
+      y = (hi32 >> 31) ^ 0x7fffffff;
     }
 
-    sum64.w64 = 0;     /* avoid warning */
-    gbMask = 0;
-    inc = (dir ? -1 : 1);
-    do {
-        /* sum64 = a0*y[n] = 1.0*y[n] */
-        y = *audioCoef;
-        sum64.r.hi32 = y >> (32 - FBITS_LPC_COEFS);
-        sum64.r.lo32 = y << FBITS_LPC_COEFS;
+    hist[0] = y;
+    *audioCoef = y;
+    audioCoef += inc;
+    gbMask |= FASTABS(y);
+  } while (--size);
 
-        /* sum64 += (a1*y[n-1] + a2*y[n-2] + ... + a[order-1]*y[n-(order-1)]) */
-        for (j = order - 1; j > 0; j--) {
-            sum64.w64 = MADD64(sum64.w64, hist[j], a[j]);
-            hist[j] = hist[j - 1];
-        }
-        sum64.w64 = MADD64(sum64.w64, hist[0], a[0]);
-        y = (sum64.r.hi32 << (32 - FBITS_LPC_COEFS)) | (sum64.r.lo32 >> FBITS_LPC_COEFS);
-
-        /* clip output (rare) */
-        hi32 = sum64.r.hi32;
-        if ((hi32 >> 31) != (hi32 >> (FBITS_LPC_COEFS - 1))) {
-            y = (hi32 >> 31) ^ 0x7fffffff;
-        }
-
-        hist[0] = y;
-        *audioCoef = y;
-        audioCoef += inc;
-        gbMask |= FASTABS(y);
-    } while (--size);
-
-    return gbMask;
+  return gbMask;
 }
 
 /**************************************************************************************
@@ -189,96 +189,96 @@ static int FilterRegion(int size, int dir, int order, int *audioCoef, int *a, in
 
     Return:      0 if successful, -1 if error
  **************************************************************************************/
-int TNSFilter(AACDecInfo *aacDecInfo, int ch) {
-    int win, winLen, nWindows, nSFB, filt, bottom, top, order, maxOrder, dir;
-    int start, end, size, tnsMaxBand, numFilt, gbMask;
-    int *audioCoef;
-    unsigned char *filtLength, *filtOrder, *filtRes, *filtDir;
-    signed char *filtCoef;
-    const unsigned /*char*/ int *tnsMaxBandTab;
-    const /*short*/ int *sfbTab;
-    ICSInfo *icsInfo;
-    TNSInfo *ti;
-    PSInfoBase *psi;
+int TNSFilter(AACDecInfo* aacDecInfo, int ch) {
+  int win, winLen, nWindows, nSFB, filt, bottom, top, order, maxOrder, dir;
+  int start, end, size, tnsMaxBand, numFilt, gbMask;
+  int* audioCoef;
+  unsigned char *filtLength, *filtOrder, *filtRes, *filtDir;
+  signed char* filtCoef;
+  const unsigned /*char*/ int* tnsMaxBandTab;
+  const /*short*/ int* sfbTab;
+  ICSInfo* icsInfo;
+  TNSInfo* ti;
+  PSInfoBase* psi;
 
-    /* validate pointers */
-    if (!aacDecInfo || !aacDecInfo->psInfoBase) {
-        return -1;
-    }
-    psi = (PSInfoBase *)(aacDecInfo->psInfoBase);
-    icsInfo = (ch == 1 && psi->commonWin == 1) ? &(psi->icsInfo[0]) : &(psi->icsInfo[ch]);
-    ti = &psi->tnsInfo[ch];
+  /* validate pointers */
+  if (!aacDecInfo || !aacDecInfo->psInfoBase) {
+    return -1;
+  }
+  psi = (PSInfoBase*)(aacDecInfo->psInfoBase);
+  icsInfo = (ch == 1 && psi->commonWin == 1) ? &(psi->icsInfo[0]) : &(psi->icsInfo[ch]);
+  ti = &psi->tnsInfo[ch];
 
-    if (!ti->tnsDataPresent) {
-        return 0;
-    }
-
-    if (icsInfo->winSequence == 2) {
-        nWindows = NWINDOWS_SHORT;
-        winLen = NSAMPS_SHORT;
-        nSFB = sfBandTotalShort[psi->sampRateIdx];
-        maxOrder = tnsMaxOrderShort[aacDecInfo->profile];
-        sfbTab = sfBandTabShort + sfBandTabShortOffset[psi->sampRateIdx];
-        tnsMaxBandTab = tnsMaxBandsShort + tnsMaxBandsShortOffset[aacDecInfo->profile];
-        tnsMaxBand = tnsMaxBandTab[psi->sampRateIdx];
-    } else {
-        nWindows = NWINDOWS_LONG;
-        winLen = NSAMPS_LONG;
-        nSFB = sfBandTotalLong[psi->sampRateIdx];
-        maxOrder = tnsMaxOrderLong[aacDecInfo->profile];
-        sfbTab = sfBandTabLong + sfBandTabLongOffset[psi->sampRateIdx];
-        tnsMaxBandTab = tnsMaxBandsLong + tnsMaxBandsLongOffset[aacDecInfo->profile];
-        tnsMaxBand = tnsMaxBandTab[psi->sampRateIdx];
-    }
-
-    if (tnsMaxBand > icsInfo->maxSFB) {
-        tnsMaxBand = icsInfo->maxSFB;
-    }
-
-    filtRes =    ti->coefRes;
-    filtLength = ti->length;
-    filtOrder =  ti->order;
-    filtDir =    ti->dir;
-    filtCoef =   ti->coef;
-
-    gbMask = 0;
-    audioCoef =  psi->coef[ch];
-    for (win = 0; win < nWindows; win++) {
-        bottom = nSFB;
-        numFilt = ti->numFilt[win];
-        for (filt = 0; filt < numFilt; filt++) {
-            top = bottom;
-            bottom = top - *filtLength++;
-            bottom = MAX(bottom, 0);
-            order = *filtOrder++;
-            order = MIN(order, maxOrder);
-
-            if (order) {
-                start = sfbTab[MIN(bottom, tnsMaxBand)];
-                end   = sfbTab[MIN(top, tnsMaxBand)];
-                size = end - start;
-                if (size > 0) {
-                    dir = *filtDir++;
-                    if (dir) {
-                        start = end - 1;
-                    }
-
-                    DecodeLPCCoefs(order, filtRes[win], filtCoef, psi->tnsLPCBuf, psi->tnsWorkBuf);
-                    gbMask |= FilterRegion(size, dir, order, audioCoef + start, psi->tnsLPCBuf, psi->tnsWorkBuf);
-                }
-                filtCoef += order;
-            }
-        }
-        audioCoef += winLen;
-    }
-
-    /* update guard bit count if necessary */
-    size = CLZ(gbMask) - 1;
-    if (psi->gbCurrent[ch] > size) {
-        psi->gbCurrent[ch] = size;
-    }
-
+  if (!ti->tnsDataPresent) {
     return 0;
+  }
+
+  if (icsInfo->winSequence == 2) {
+    nWindows = NWINDOWS_SHORT;
+    winLen = NSAMPS_SHORT;
+    nSFB = sfBandTotalShort[psi->sampRateIdx];
+    maxOrder = tnsMaxOrderShort[aacDecInfo->profile];
+    sfbTab = sfBandTabShort + sfBandTabShortOffset[psi->sampRateIdx];
+    tnsMaxBandTab = tnsMaxBandsShort + tnsMaxBandsShortOffset[aacDecInfo->profile];
+    tnsMaxBand = tnsMaxBandTab[psi->sampRateIdx];
+  } else {
+    nWindows = NWINDOWS_LONG;
+    winLen = NSAMPS_LONG;
+    nSFB = sfBandTotalLong[psi->sampRateIdx];
+    maxOrder = tnsMaxOrderLong[aacDecInfo->profile];
+    sfbTab = sfBandTabLong + sfBandTabLongOffset[psi->sampRateIdx];
+    tnsMaxBandTab = tnsMaxBandsLong + tnsMaxBandsLongOffset[aacDecInfo->profile];
+    tnsMaxBand = tnsMaxBandTab[psi->sampRateIdx];
+  }
+
+  if (tnsMaxBand > icsInfo->maxSFB) {
+    tnsMaxBand = icsInfo->maxSFB;
+  }
+
+  filtRes = ti->coefRes;
+  filtLength = ti->length;
+  filtOrder = ti->order;
+  filtDir = ti->dir;
+  filtCoef = ti->coef;
+
+  gbMask = 0;
+  audioCoef = psi->coef[ch];
+  for (win = 0; win < nWindows; win++) {
+    bottom = nSFB;
+    numFilt = ti->numFilt[win];
+    for (filt = 0; filt < numFilt; filt++) {
+      top = bottom;
+      bottom = top - *filtLength++;
+      bottom = MAX(bottom, 0);
+      order = *filtOrder++;
+      order = MIN(order, maxOrder);
+
+      if (order) {
+        start = sfbTab[MIN(bottom, tnsMaxBand)];
+        end = sfbTab[MIN(top, tnsMaxBand)];
+        size = end - start;
+        if (size > 0) {
+          dir = *filtDir++;
+          if (dir) {
+            start = end - 1;
+          }
+
+          DecodeLPCCoefs(order, filtRes[win], filtCoef, psi->tnsLPCBuf, psi->tnsWorkBuf);
+          gbMask |= FilterRegion(size, dir, order, audioCoef + start, psi->tnsLPCBuf, psi->tnsWorkBuf);
+        }
+        filtCoef += order;
+      }
+    }
+    audioCoef += winLen;
+  }
+
+  /* update guard bit count if necessary */
+  size = CLZ(gbMask) - 1;
+  if (psi->gbCurrent[ch] > size) {
+    psi->gbCurrent[ch] = size;
+  }
+
+  return 0;
 }
 
 /*	 Code to generate invQuantXXX[] tables
@@ -304,7 +304,6 @@ int TNSFilter(AACDecInfo *aacDecInfo, int ch) {
              printf("\n");
         }
         printf("};\n\n");
- 	  }
+          }
     }
 */
-

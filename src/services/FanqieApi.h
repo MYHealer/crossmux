@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-
 #include <string>
 #include <vector>
 
@@ -72,7 +71,6 @@ Error fetchShelf(const Config& cfg, std::vector<ShelfBook>& out);
 Error fetchDirectory(const Config& cfg, const char* bookId, std::vector<TocItem>& out);
 // Fetches one chapter; `text` receives the plain-text paragraphs separated by
 // '\n' (HTML stripped).
-Error fetchChapter(const Config& cfg, const char* itemId, const char* bookId, std::string& title,
-                   std::string& text);
+Error fetchChapter(const Config& cfg, const char* itemId, const char* bookId, std::string& title, std::string& text);
 
 }  // namespace fanqie

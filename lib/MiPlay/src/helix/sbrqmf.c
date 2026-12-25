@@ -43,8 +43,8 @@
     sbrqmf.c - analysis and synthesis QMF filters for SBR
  **************************************************************************************/
 
-#include "sbr.h"
 #include "assembly.h"
+#include "sbr.h"
 
 /*  PreMultiply64() table
     format = Q30
@@ -82,11 +82,10 @@ static const int cos4sin4tab64[64] PROGMEM = {
     }
 */
 static const int cos1sin1tab64[34] PROGMEM = {
-    0x40000000, 0x00000000, 0x43103085, 0x0323ecbe, 0x45f704f7, 0x0645e9af, 0x48b2b335, 0x09640837,
-    0x4b418bbe, 0x0c7c5c1e, 0x4da1fab5, 0x0f8cfcbe, 0x4fd288dc, 0x1294062f, 0x51d1dc80, 0x158f9a76,
-    0x539eba45, 0x187de2a7, 0x553805f2, 0x1b5d100a, 0x569cc31b, 0x1e2b5d38, 0x57cc15bc, 0x20e70f32,
-    0x58c542c5, 0x238e7673, 0x5987b08a, 0x261feffa, 0x5a12e720, 0x2899e64a, 0x5a6690ae, 0x2afad269,
-    0x5a82799a, 0x2d413ccd,
+    0x40000000, 0x00000000, 0x43103085, 0x0323ecbe, 0x45f704f7, 0x0645e9af, 0x48b2b335, 0x09640837, 0x4b418bbe,
+    0x0c7c5c1e, 0x4da1fab5, 0x0f8cfcbe, 0x4fd288dc, 0x1294062f, 0x51d1dc80, 0x158f9a76, 0x539eba45, 0x187de2a7,
+    0x553805f2, 0x1b5d100a, 0x569cc31b, 0x1e2b5d38, 0x57cc15bc, 0x20e70f32, 0x58c542c5, 0x238e7673, 0x5987b08a,
+    0x261feffa, 0x5a12e720, 0x2899e64a, 0x5a6690ae, 0x2afad269, 0x5a82799a, 0x2d413ccd,
 };
 
 /**************************************************************************************
@@ -105,47 +104,47 @@ static const int cos1sin1tab64[34] PROGMEM = {
                 output is limited to sqrt(2)/2 plus GB in full GB
                 uses 3-mul, 3-add butterflies instead of 4-mul, 2-add
  **************************************************************************************/
-static void PreMultiply64(int *zbuf1) {
-    int i, ar1, ai1, ar2, ai2, z1, z2;
-    int t, cms2, cps2a, sin2a, cps2b, sin2b;
-    int *zbuf2;
-    const int *csptr;
+static void PreMultiply64(int* zbuf1) {
+  int i, ar1, ai1, ar2, ai2, z1, z2;
+  int t, cms2, cps2a, sin2a, cps2b, sin2b;
+  int* zbuf2;
+  const int* csptr;
 
-    zbuf2 = zbuf1 + 64 - 1;
-    csptr = cos4sin4tab64;
+  zbuf2 = zbuf1 + 64 - 1;
+  csptr = cos4sin4tab64;
 
-    /* whole thing should fit in registers - verify that compiler does this */
-    for (i = 64 >> 2; i != 0; i--) {
-        /* cps2 = (cos+sin), sin2 = sin, cms2 = (cos-sin) */
-        cps2a = *csptr++;
-        sin2a = *csptr++;
-        cps2b = *csptr++;
-        sin2b = *csptr++;
+  /* whole thing should fit in registers - verify that compiler does this */
+  for (i = 64 >> 2; i != 0; i--) {
+    /* cps2 = (cos+sin), sin2 = sin, cms2 = (cos-sin) */
+    cps2a = *csptr++;
+    sin2a = *csptr++;
+    cps2b = *csptr++;
+    sin2b = *csptr++;
 
-        ar1 = *(zbuf1 + 0);
-        ai2 = *(zbuf1 + 1);
-        ai1 = *(zbuf2 + 0);
-        ar2 = *(zbuf2 - 1);
+    ar1 = *(zbuf1 + 0);
+    ai2 = *(zbuf1 + 1);
+    ai1 = *(zbuf2 + 0);
+    ar2 = *(zbuf2 - 1);
 
-        /*  gain 2 ints bit from MULSHIFT32 by Q30
-            max per-sample gain (ignoring implicit scaling) = MAX(sin(angle)+cos(angle)) = 1.414
-            i.e. gain 1 GB since worst case is sin(angle) = cos(angle) = 0.707 (Q30), gain 2 from
-             extra sign bits, and eat one in adding
-        */
-        t  = MULSHIFT32(sin2a, ar1 + ai1);
-        z2 = MULSHIFT32(cps2a, ai1) - t;
-        cms2 = cps2a - 2 * sin2a;
-        z1 = MULSHIFT32(cms2, ar1) + t;
-        *zbuf1++ = z1;	/* cos*ar1 + sin*ai1 */
-        *zbuf1++ = z2;	/* cos*ai1 - sin*ar1 */
+    /*  gain 2 ints bit from MULSHIFT32 by Q30
+        max per-sample gain (ignoring implicit scaling) = MAX(sin(angle)+cos(angle)) = 1.414
+        i.e. gain 1 GB since worst case is sin(angle) = cos(angle) = 0.707 (Q30), gain 2 from
+         extra sign bits, and eat one in adding
+    */
+    t = MULSHIFT32(sin2a, ar1 + ai1);
+    z2 = MULSHIFT32(cps2a, ai1) - t;
+    cms2 = cps2a - 2 * sin2a;
+    z1 = MULSHIFT32(cms2, ar1) + t;
+    *zbuf1++ = z1; /* cos*ar1 + sin*ai1 */
+    *zbuf1++ = z2; /* cos*ai1 - sin*ar1 */
 
-        t  = MULSHIFT32(sin2b, ar2 + ai2);
-        z2 = MULSHIFT32(cps2b, ai2) - t;
-        cms2 = cps2b - 2 * sin2b;
-        z1 = MULSHIFT32(cms2, ar2) + t;
-        *zbuf2-- = z2;	/* cos*ai2 - sin*ar2 */
-        *zbuf2-- = z1;	/* cos*ar2 + sin*ai2 */
-    }
+    t = MULSHIFT32(sin2b, ar2 + ai2);
+    z2 = MULSHIFT32(cps2b, ai2) - t;
+    cms2 = cps2b - 2 * sin2b;
+    z1 = MULSHIFT32(cms2, ar2) + t;
+    *zbuf2-- = z2; /* cos*ai2 - sin*ar2 */
+    *zbuf2-- = z1; /* cos*ar2 + sin*ai2 */
+  }
 }
 
 /**************************************************************************************
@@ -166,42 +165,42 @@ static void PreMultiply64(int *zbuf1) {
                 nSampsOut is rounded up to next multiple of 4, since we calculate
                   4 samples per loop
  **************************************************************************************/
-static void PostMultiply64(int *fft1, int nSampsOut) {
-    int i, ar1, ai1, ar2, ai2;
-    int t, cms2, cps2, sin2;
-    int *fft2;
-    const int *csptr;
+static void PostMultiply64(int* fft1, int nSampsOut) {
+  int i, ar1, ai1, ar2, ai2;
+  int t, cms2, cps2, sin2;
+  int* fft2;
+  const int* csptr;
 
-    csptr = cos1sin1tab64;
-    fft2 = fft1 + 64 - 1;
+  csptr = cos1sin1tab64;
+  fft2 = fft1 + 64 - 1;
 
-    /*  load coeffs for first pass
-        cps2 = (cos+sin)/2, sin2 = sin/2, cms2 = (cos-sin)/2
-    */
+  /*  load coeffs for first pass
+      cps2 = (cos+sin)/2, sin2 = sin/2, cms2 = (cos-sin)/2
+  */
+  cps2 = *csptr++;
+  sin2 = *csptr++;
+  cms2 = cps2 - 2 * sin2;
+
+  for (i = (nSampsOut + 3) >> 2; i != 0; i--) {
+    ar1 = *(fft1 + 0);
+    ai1 = *(fft1 + 1);
+    ar2 = *(fft2 - 1);
+    ai2 = *(fft2 + 0);
+
+    /* gain 2 int bits (multiplying by Q30), max gain = sqrt(2) */
+    t = MULSHIFT32(sin2, ar1 + ai1);
+    *fft2-- = t - MULSHIFT32(cps2, ai1);
+    *fft1++ = t + MULSHIFT32(cms2, ar1);
+
     cps2 = *csptr++;
     sin2 = *csptr++;
+
+    ai2 = -ai2;
+    t = MULSHIFT32(sin2, ar2 + ai2);
+    *fft2-- = t - MULSHIFT32(cps2, ai2);
     cms2 = cps2 - 2 * sin2;
-
-    for (i = (nSampsOut + 3) >> 2; i != 0; i--) {
-        ar1 = *(fft1 + 0);
-        ai1 = *(fft1 + 1);
-        ar2 = *(fft2 - 1);
-        ai2 = *(fft2 + 0);
-
-        /* gain 2 int bits (multiplying by Q30), max gain = sqrt(2) */
-        t = MULSHIFT32(sin2, ar1 + ai1);
-        *fft2-- = t - MULSHIFT32(cps2, ai1);
-        *fft1++ = t + MULSHIFT32(cms2, ar1);
-
-        cps2 = *csptr++;
-        sin2 = *csptr++;
-
-        ai2 = -ai2;
-        t = MULSHIFT32(sin2, ar2 + ai2);
-        *fft2-- = t - MULSHIFT32(cps2, ai2);
-        cms2 = cps2 - 2 * sin2;
-        *fft1++ = t + MULSHIFT32(cms2, ar2);
-    }
+    *fft1++ = t + MULSHIFT32(cms2, ar2);
+  }
 }
 
 /**************************************************************************************
@@ -220,103 +219,144 @@ static void PostMultiply64(int *fft1, int nSampsOut) {
     Notes:       this is carefully written to be efficient on ARM
                 use the assembly code version in sbrqmfak.s when building for ARM!
  **************************************************************************************/
-//TODO - ADD IN .S SOURCES SOMEHOW
-#if 0 //(defined (__arm) && defined (__ARMCC_VERSION)) || (defined (_WIN32) && defined (_WIN32_WCE) && defined (ARM)) || (defined(__GNUC__) && defined(__arm__))
+// TODO - ADD IN .S SOURCES SOMEHOW
+#if 0  //(defined (__arm) && defined (__ARMCC_VERSION)) || (defined (_WIN32) && defined (_WIN32_WCE) && defined (ARM))
+       //|| (defined(__GNUC__) && defined(__arm__))
 #ifdef __cplusplus
 extern "C"
 #endif
 void QMFAnalysisConv(int *cTab, int *delay, int dIdx, int *uBuf);
 #else
-void QMFAnalysisConv(int *cTab, int *delay, int dIdx, int *uBuf) {
-    int k, dOff;
-    int *cPtr0, *cPtr1;
-    U64 u64lo, u64hi;
+void QMFAnalysisConv(int* cTab, int* delay, int dIdx, int* uBuf) {
+  int k, dOff;
+  int *cPtr0, *cPtr1;
+  U64 u64lo, u64hi;
 
-    dOff = dIdx * 32 + 31;
-    cPtr0 = cTab;
-    cPtr1 = cTab + 33 * 5 - 1;
+  dOff = dIdx * 32 + 31;
+  cPtr0 = cTab;
+  cPtr1 = cTab + 33 * 5 - 1;
 
-    /* special first pass since we need to flip sign to create cTab[384], cTab[512] */
+  /* special first pass since we need to flip sign to create cTab[384], cTab[512] */
+  u64lo.w64 = 0;
+  u64hi.w64 = 0;
+  u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64hi.w64 = MADD64(u64hi.w64, *cPtr0++, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64hi.w64 = MADD64(u64hi.w64, *cPtr0++, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64lo.w64 = MADD64(u64lo.w64, -(*cPtr1--), delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64lo.w64 = MADD64(u64lo.w64, -(*cPtr1--), delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+  u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);
+  dOff -= 32;
+  if (dOff < 0) {
+    dOff += 320;
+  }
+
+  uBuf[0] = u64lo.r.hi32;
+  uBuf[32] = u64hi.r.hi32;
+  uBuf++;
+  dOff--;
+
+  /*  max gain for any sample in uBuf, after scaling by cTab, ~= 0.99
+      so we can just sum the uBuf values with no overflow problems
+  */
+  for (k = 1; k <= 31; k++) {
     u64lo.w64 = 0;
     u64hi.w64 = 0;
-    u64lo.w64 = MADD64(u64lo.w64,  *cPtr0++,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64hi.w64 = MADD64(u64hi.w64,  *cPtr0++,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64hi.w64 = MADD64(u64hi.w64, *cPtr0++, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64lo.w64 = MADD64(u64lo.w64,  *cPtr0++,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64hi.w64 = MADD64(u64hi.w64,  *cPtr0++,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64hi.w64 = MADD64(u64hi.w64, *cPtr0++, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64lo.w64 = MADD64(u64lo.w64,  *cPtr0++,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64hi.w64 = MADD64(u64hi.w64,  *cPtr1--,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64lo.w64 = MADD64(u64lo.w64, -(*cPtr1--), delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64lo.w64 = MADD64(u64lo.w64, *cPtr1--, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64hi.w64 = MADD64(u64hi.w64,  *cPtr1--,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64lo.w64 = MADD64(u64lo.w64, -(*cPtr1--), delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64lo.w64 = MADD64(u64lo.w64, *cPtr1--, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
-    u64hi.w64 = MADD64(u64hi.w64,  *cPtr1--,   delay[dOff]);	dOff -= 32; if (dOff < 0) {
-        dOff += 320;
+    u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);
+    dOff -= 32;
+    if (dOff < 0) {
+      dOff += 320;
     }
 
-    uBuf[0]  = u64lo.r.hi32;
+    uBuf[0] = u64lo.r.hi32;
     uBuf[32] = u64hi.r.hi32;
     uBuf++;
     dOff--;
-
-    /*  max gain for any sample in uBuf, after scaling by cTab, ~= 0.99
-        so we can just sum the uBuf values with no overflow problems
-    */
-    for (k = 1; k <= 31; k++) {
-        u64lo.w64 = 0;
-        u64hi.w64 = 0;
-        u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64hi.w64 = MADD64(u64hi.w64, *cPtr0++, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64hi.w64 = MADD64(u64hi.w64, *cPtr0++, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64lo.w64 = MADD64(u64lo.w64, *cPtr0++, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64lo.w64 = MADD64(u64lo.w64, *cPtr1--, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64lo.w64 = MADD64(u64lo.w64, *cPtr1--, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-        u64hi.w64 = MADD64(u64hi.w64, *cPtr1--, delay[dOff]);	dOff -= 32; if (dOff < 0) {
-            dOff += 320;
-        }
-
-        uBuf[0]  = u64lo.r.hi32;
-        uBuf[32] = u64hi.r.hi32;
-        uBuf++;
-        dOff--;
-    }
+  }
 }
 #endif
 
@@ -341,78 +381,78 @@ void QMFAnalysisConv(int *cTab, int *delay, int dIdx, int *uBuf) {
                 output stored in int buffer of size 64*2 = 128
                   (zero-filled from XBuf[2*qmfaBands] to XBuf[127])
  **************************************************************************************/
-int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, int qmfaBands) {
-    int n, y, shift, gbMask;
-    int *delayPtr, *uBuf, *tBuf;
+int QMFAnalysis(int* inbuf, int* delay, int* XBuf, int fBitsIn, int* delayIdx, int qmfaBands) {
+  int n, y, shift, gbMask;
+  int *delayPtr, *uBuf, *tBuf;
 
-    /* use XBuf[128] as temp buffer for reordering */
-    uBuf = XBuf;		/* first 64 samples */
-    tBuf = XBuf + 64;	/* second 64 samples */
+  /* use XBuf[128] as temp buffer for reordering */
+  uBuf = XBuf;      /* first 64 samples */
+  tBuf = XBuf + 64; /* second 64 samples */
 
-    /*  overwrite oldest PCM with new PCM
-        delay[n] has 1 GB after shifting (either << or >>)
-    */
-    delayPtr = delay + (*delayIdx * 32);
-    if (fBitsIn > FBITS_IN_QMFA) {
-        shift = MIN(fBitsIn - FBITS_IN_QMFA, 31);
-        for (n = 32; n != 0; n--) {
-            y = (*inbuf) >> shift;
-            inbuf++;
-            *delayPtr++ = y;
-        }
-    } else {
-        shift = MIN(FBITS_IN_QMFA - fBitsIn, 30);
-        for (n = 32; n != 0; n--) {
-            y = *inbuf++;
-            CLIP_2N_SHIFT30(y, shift);
-            *delayPtr++ = y;
-        }
+  /*  overwrite oldest PCM with new PCM
+      delay[n] has 1 GB after shifting (either << or >>)
+  */
+  delayPtr = delay + (*delayIdx * 32);
+  if (fBitsIn > FBITS_IN_QMFA) {
+    shift = MIN(fBitsIn - FBITS_IN_QMFA, 31);
+    for (n = 32; n != 0; n--) {
+      y = (*inbuf) >> shift;
+      inbuf++;
+      *delayPtr++ = y;
     }
-
-    QMFAnalysisConv((int *)cTabA, delay, *delayIdx, uBuf);
-
-    /*  uBuf has at least 2 GB right now (1 from clipping to Q(FBITS_IN_QMFA), one from
-         the scaling by cTab (MULSHIFT32(*delayPtr--, *cPtr++), with net gain of < 1.0)
-        TODO - fuse with QMFAnalysisConv to avoid separate reordering
-    */
-    tBuf[2 * 0 + 0] = uBuf[0];
-    tBuf[2 * 0 + 1] = uBuf[1];
-    for (n = 1; n < 31; n++) {
-        tBuf[2 * n + 0] = -uBuf[64 - n];
-        tBuf[2 * n + 1] =  uBuf[n + 1];
+  } else {
+    shift = MIN(FBITS_IN_QMFA - fBitsIn, 30);
+    for (n = 32; n != 0; n--) {
+      y = *inbuf++;
+      CLIP_2N_SHIFT30(y, shift);
+      *delayPtr++ = y;
     }
-    tBuf[2 * 31 + 1] =  uBuf[32];
-    tBuf[2 * 31 + 0] = -uBuf[33];
+  }
 
-    /* fast in-place DCT-IV - only need 2*qmfaBands output samples */
-    PreMultiply64(tBuf);	/* 2 GB in, 3 GB out */
-    FFT32C(tBuf);			/* 3 GB in, 1 GB out */
-    PostMultiply64(tBuf, qmfaBands * 2);	/* 1 GB in, 2 GB out */
+  QMFAnalysisConv((int*)cTabA, delay, *delayIdx, uBuf);
 
-    /* TODO - roll into PostMultiply (if enough registers) */
-    gbMask = 0;
-    for (n = 0; n < qmfaBands; n++) {
-        XBuf[2 * n + 0] =  tBuf[ n + 0];	/* implicit scaling of 2 in our output Q format */
-        gbMask |= FASTABS(XBuf[2 * n + 0]);
-        XBuf[2 * n + 1] = -tBuf[63 - n];
-        gbMask |= FASTABS(XBuf[2 * n + 1]);
-    }
+  /*  uBuf has at least 2 GB right now (1 from clipping to Q(FBITS_IN_QMFA), one from
+       the scaling by cTab (MULSHIFT32(*delayPtr--, *cPtr++), with net gain of < 1.0)
+      TODO - fuse with QMFAnalysisConv to avoid separate reordering
+  */
+  tBuf[2 * 0 + 0] = uBuf[0];
+  tBuf[2 * 0 + 1] = uBuf[1];
+  for (n = 1; n < 31; n++) {
+    tBuf[2 * n + 0] = -uBuf[64 - n];
+    tBuf[2 * n + 1] = uBuf[n + 1];
+  }
+  tBuf[2 * 31 + 1] = uBuf[32];
+  tBuf[2 * 31 + 0] = -uBuf[33];
 
-    /* fill top section with zeros for HF generation */
-    for (; n < 64; n++) {
-        XBuf[2 * n + 0] = 0;
-        XBuf[2 * n + 1] = 0;
-    }
+  /* fast in-place DCT-IV - only need 2*qmfaBands output samples */
+  PreMultiply64(tBuf);                 /* 2 GB in, 3 GB out */
+  FFT32C(tBuf);                        /* 3 GB in, 1 GB out */
+  PostMultiply64(tBuf, qmfaBands * 2); /* 1 GB in, 2 GB out */
 
-    *delayIdx = (*delayIdx == NUM_QMF_DELAY_BUFS - 1 ? 0 : *delayIdx + 1);
+  /* TODO - roll into PostMultiply (if enough registers) */
+  gbMask = 0;
+  for (n = 0; n < qmfaBands; n++) {
+    XBuf[2 * n + 0] = tBuf[n + 0]; /* implicit scaling of 2 in our output Q format */
+    gbMask |= FASTABS(XBuf[2 * n + 0]);
+    XBuf[2 * n + 1] = -tBuf[63 - n];
+    gbMask |= FASTABS(XBuf[2 * n + 1]);
+  }
 
-    /* minimum of 2 GB in output */
-    return gbMask;
+  /* fill top section with zeros for HF generation */
+  for (; n < 64; n++) {
+    XBuf[2 * n + 0] = 0;
+    XBuf[2 * n + 1] = 0;
+  }
+
+  *delayIdx = (*delayIdx == NUM_QMF_DELAY_BUFS - 1 ? 0 : *delayIdx + 1);
+
+  /* minimum of 2 GB in output */
+  return gbMask;
 }
 
 /* lose FBITS_LOST_DCT4_64 in DCT4, gain 6 for implicit scaling by 1/64, lose 1 for cTab multiply (Q31) */
-#define FBITS_OUT_QMFS	(FBITS_IN_QMFS - FBITS_LOST_DCT4_64 + 6 - 1)
-#define RND_VAL			(1 << (FBITS_OUT_QMFS-1))
+#define FBITS_OUT_QMFS (FBITS_IN_QMFS - FBITS_LOST_DCT4_64 + 6 - 1)
+#define RND_VAL (1 << (FBITS_OUT_QMFS - 1))
 
 /**************************************************************************************
     Function:    QMFSynthesisConv
@@ -432,61 +472,82 @@ int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, i
     Notes:       this is carefully written to be efficient on ARM
                 use the assembly code version in sbrqmfsk.s when building for ARM!
  **************************************************************************************/
-#if 0 //(defined (__arm) && defined (__ARMCC_VERSION)) || (defined (_WIN32) && defined (_WIN32_WCE) && defined (ARM)) || (defined(__GNUC__) && defined(__arm__))
+#if 0  //(defined (__arm) && defined (__ARMCC_VERSION)) || (defined (_WIN32) && defined (_WIN32_WCE) && defined (ARM))
+       //|| (defined(__GNUC__) && defined(__arm__))
 #ifdef __cplusplus
 extern "C"
 #endif
 void QMFSynthesisConv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans);
 #else
-void QMFSynthesisConv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans) {
-    int k, dOff0, dOff1;
-    U64 sum64;
+void QMFSynthesisConv(int* cPtr, int* delay, int dIdx, short* outbuf, int nChans) {
+  int k, dOff0, dOff1;
+  U64 sum64;
 
-    dOff0 = (dIdx) * 128;
-    dOff1 = dOff0 - 1;
+  dOff0 = (dIdx) * 128;
+  dOff1 = dOff0 - 1;
+  if (dOff1 < 0) {
+    dOff1 += 1280;
+  }
+
+  /* scaling note: total gain of coefs (cPtr[0]-cPtr[9] for any k) is < 2.0, so 1 GB in delay values is adequate */
+  for (k = 0; k <= 63; k++) {
+    sum64.w64 = 0;
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);
+    dOff0 -= 256;
+    if (dOff0 < 0) {
+      dOff0 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);
+    dOff1 -= 256;
     if (dOff1 < 0) {
-        dOff1 += 1280;
+      dOff1 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);
+    dOff0 -= 256;
+    if (dOff0 < 0) {
+      dOff0 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);
+    dOff1 -= 256;
+    if (dOff1 < 0) {
+      dOff1 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);
+    dOff0 -= 256;
+    if (dOff0 < 0) {
+      dOff0 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);
+    dOff1 -= 256;
+    if (dOff1 < 0) {
+      dOff1 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);
+    dOff0 -= 256;
+    if (dOff0 < 0) {
+      dOff0 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);
+    dOff1 -= 256;
+    if (dOff1 < 0) {
+      dOff1 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);
+    dOff0 -= 256;
+    if (dOff0 < 0) {
+      dOff0 += 1280;
+    }
+    sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);
+    dOff1 -= 256;
+    if (dOff1 < 0) {
+      dOff1 += 1280;
     }
 
-    /* scaling note: total gain of coefs (cPtr[0]-cPtr[9] for any k) is < 2.0, so 1 GB in delay values is adequate */
-    for (k = 0; k <= 63; k++) {
-        sum64.w64 = 0;
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);	dOff0 -= 256; if (dOff0 < 0) {
-            dOff0 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);	dOff1 -= 256; if (dOff1 < 0) {
-            dOff1 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);	dOff0 -= 256; if (dOff0 < 0) {
-            dOff0 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);	dOff1 -= 256; if (dOff1 < 0) {
-            dOff1 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);	dOff0 -= 256; if (dOff0 < 0) {
-            dOff0 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);	dOff1 -= 256; if (dOff1 < 0) {
-            dOff1 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);	dOff0 -= 256; if (dOff0 < 0) {
-            dOff0 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);	dOff1 -= 256; if (dOff1 < 0) {
-            dOff1 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]);	dOff0 -= 256; if (dOff0 < 0) {
-            dOff0 += 1280;
-        }
-        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]);	dOff1 -= 256; if (dOff1 < 0) {
-            dOff1 += 1280;
-        }
-
-        dOff0++;
-        dOff1--;
-        *outbuf = CLIPTOSHORT((sum64.r.hi32 + RND_VAL) >> FBITS_OUT_QMFS);
-        outbuf += nChans;
-    }
+    dOff0++;
+    dOff1--;
+    *outbuf = CLIPTOSHORT((sum64.r.hi32 + RND_VAL) >> FBITS_OUT_QMFS);
+    outbuf += nChans;
+  }
 }
 #endif
 
@@ -510,74 +571,74 @@ void QMFSynthesisConv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans
     Notes:       assumes MIN_GBITS_IN_QMFS guard bits in input, either from
                   QMFAnalysis (if upsampling only) or from MapHF (if SBR on)
  **************************************************************************************/
-void QMFSynthesis(int *inbuf, int *delay, int *delayIdx, int qmfsBands, short *outbuf, int nChans) {
-    int n, a0, a1, b0, b1, dOff0, dOff1, dIdx;
-    int *tBufLo, *tBufHi;
+void QMFSynthesis(int* inbuf, int* delay, int* delayIdx, int qmfsBands, short* outbuf, int nChans) {
+  int n, a0, a1, b0, b1, dOff0, dOff1, dIdx;
+  int *tBufLo, *tBufHi;
 
-    dIdx = *delayIdx;
-    tBufLo = delay + dIdx * 128 + 0;
-    tBufHi = delay + dIdx * 128 + 127;
+  dIdx = *delayIdx;
+  tBufLo = delay + dIdx * 128 + 0;
+  tBufHi = delay + dIdx * 128 + 127;
 
-    /*  reorder inputs to DCT-IV, only use first qmfsBands (complex) samples
-        TODO - fuse with PreMultiply64 to avoid separate reordering steps
-    */
-    for (n = 0; n < qmfsBands >> 1; n++) {
-        a0 = *inbuf++;
-        b0 = *inbuf++;
-        a1 = *inbuf++;
-        b1 = *inbuf++;
-        *tBufLo++ = a0;
-        *tBufLo++ = a1;
-        *tBufHi-- = b0;
-        *tBufHi-- = b1;
-    }
-    if (qmfsBands & 0x01) {
-        a0 = *inbuf++;
-        b0 = *inbuf++;
-        *tBufLo++ = a0;
-        *tBufHi-- = b0;
-        *tBufLo++ = 0;
-        *tBufHi-- = 0;
-        n++;
-    }
-    for (; n < 32; n++) {
-        *tBufLo++ = 0;
-        *tBufHi-- = 0;
-        *tBufLo++ = 0;
-        *tBufHi-- = 0;
-    }
+  /*  reorder inputs to DCT-IV, only use first qmfsBands (complex) samples
+      TODO - fuse with PreMultiply64 to avoid separate reordering steps
+  */
+  for (n = 0; n < qmfsBands >> 1; n++) {
+    a0 = *inbuf++;
+    b0 = *inbuf++;
+    a1 = *inbuf++;
+    b1 = *inbuf++;
+    *tBufLo++ = a0;
+    *tBufLo++ = a1;
+    *tBufHi-- = b0;
+    *tBufHi-- = b1;
+  }
+  if (qmfsBands & 0x01) {
+    a0 = *inbuf++;
+    b0 = *inbuf++;
+    *tBufLo++ = a0;
+    *tBufHi-- = b0;
+    *tBufLo++ = 0;
+    *tBufHi-- = 0;
+    n++;
+  }
+  for (; n < 32; n++) {
+    *tBufLo++ = 0;
+    *tBufHi-- = 0;
+    *tBufLo++ = 0;
+    *tBufHi-- = 0;
+  }
 
-    tBufLo = delay + dIdx * 128 + 0;
-    tBufHi = delay + dIdx * 128 + 64;
+  tBufLo = delay + dIdx * 128 + 0;
+  tBufHi = delay + dIdx * 128 + 64;
 
-    /* 2 GB in, 3 GB out */
-    PreMultiply64(tBufLo);
-    PreMultiply64(tBufHi);
+  /* 2 GB in, 3 GB out */
+  PreMultiply64(tBufLo);
+  PreMultiply64(tBufHi);
 
-    /* 3 GB in, 1 GB out */
-    FFT32C(tBufLo);
-    FFT32C(tBufHi);
+  /* 3 GB in, 1 GB out */
+  FFT32C(tBufLo);
+  FFT32C(tBufHi);
 
-    /* 1 GB in, 2 GB out */
-    PostMultiply64(tBufLo, 64);
-    PostMultiply64(tBufHi, 64);
+  /* 1 GB in, 2 GB out */
+  PostMultiply64(tBufLo, 64);
+  PostMultiply64(tBufHi, 64);
 
-    /* could fuse with PostMultiply64 to avoid separate pass */
-    dOff0 = dIdx * 128;
-    dOff1 = dIdx * 128 + 64;
-    for (n = 32; n != 0; n--) {
-        a0 = (*tBufLo++);
-        a1 = (*tBufLo++);
-        b0 = (*tBufHi++);
-        b1 = -(*tBufHi++);
+  /* could fuse with PostMultiply64 to avoid separate pass */
+  dOff0 = dIdx * 128;
+  dOff1 = dIdx * 128 + 64;
+  for (n = 32; n != 0; n--) {
+    a0 = (*tBufLo++);
+    a1 = (*tBufLo++);
+    b0 = (*tBufHi++);
+    b1 = -(*tBufHi++);
 
-        delay[dOff0++] = (b0 - a0);
-        delay[dOff0++] = (b1 - a1);
-        delay[dOff1++] = (b0 + a0);
-        delay[dOff1++] = (b1 + a1);
-    }
+    delay[dOff0++] = (b0 - a0);
+    delay[dOff0++] = (b1 - a1);
+    delay[dOff1++] = (b0 + a0);
+    delay[dOff1++] = (b1 + a1);
+  }
 
-    QMFSynthesisConv((int *)cTabS, delay, dIdx, outbuf, nChans);
+  QMFSynthesisConv((int*)cTabS, delay, dIdx, outbuf, nChans);
 
-    *delayIdx = (*delayIdx == NUM_QMF_DELAY_BUFS - 1 ? 0 : *delayIdx + 1);
+  *delayIdx = (*delayIdx == NUM_QMF_DELAY_BUFS - 1 ? 0 : *delayIdx + 1);
 }

@@ -4,10 +4,11 @@
 
 #if defined(ESP_PLATFORM)
 
-#include <stddef.h>
-#include <stdint.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #include <atomic>
 
 namespace miplay::shared {
@@ -23,7 +24,7 @@ extern std::atomic<uint32_t> streamKeyGen;
 void lockState();
 void unlockState();
 void saveVolumePref(uint32_t percent);
-void setPlayState(PlayState st);       // updates state + audioPaused + snap fields
+void setPlayState(PlayState st);  // updates state + audioPaused + snap fields
 void resetPositionHint();
 
 // PCM ring / I2S bridge (MiPlay.cpp)

@@ -58,15 +58,15 @@
                 -1 if sample rate not found in table
  **************************************************************************************/
 int GetSampRateIdx(int sampRate) {
-    int idx;
+  int idx;
 
-    for (idx = 0; idx < NUM_SAMPLE_RATES; idx++) {
-        if (sampRate == sampRateTab[idx]) {
-            return idx;
-        }
+  for (idx = 0; idx < NUM_SAMPLE_RATES; idx++) {
+    if (sampRate == sampRateTab[idx]) {
+      return idx;
     }
+  }
 
-    return -1;
+  return -1;
 }
 
 /**************************************************************************************
@@ -80,59 +80,58 @@ int GetSampRateIdx(int sampRate) {
 
     Return:      non-zero if frame reset is triggered, zero otherwise
  **************************************************************************************/
-int UnpackSBRHeader(BitStreamInfo *bsi, SBRHeader *sbrHdr) {
-    SBRHeader sbrHdrPrev;
+int UnpackSBRHeader(BitStreamInfo* bsi, SBRHeader* sbrHdr) {
+  SBRHeader sbrHdrPrev;
 
-    /* save previous values so we know whether to reset decoder */
-    sbrHdrPrev.startFreq =     sbrHdr->startFreq;
-    sbrHdrPrev.stopFreq =      sbrHdr->stopFreq;
-    sbrHdrPrev.freqScale =     sbrHdr->freqScale;
-    sbrHdrPrev.alterScale =    sbrHdr->alterScale;
-    sbrHdrPrev.crossOverBand = sbrHdr->crossOverBand;
-    sbrHdrPrev.noiseBands =    sbrHdr->noiseBands;
+  /* save previous values so we know whether to reset decoder */
+  sbrHdrPrev.startFreq = sbrHdr->startFreq;
+  sbrHdrPrev.stopFreq = sbrHdr->stopFreq;
+  sbrHdrPrev.freqScale = sbrHdr->freqScale;
+  sbrHdrPrev.alterScale = sbrHdr->alterScale;
+  sbrHdrPrev.crossOverBand = sbrHdr->crossOverBand;
+  sbrHdrPrev.noiseBands = sbrHdr->noiseBands;
 
-    sbrHdr->ampRes =        GetBits(bsi, 1);
-    sbrHdr->startFreq =     GetBits(bsi, 4);
-    sbrHdr->stopFreq =      GetBits(bsi, 4);
-    sbrHdr->crossOverBand = GetBits(bsi, 3);
-    sbrHdr->resBitsHdr =    GetBits(bsi, 2);
-    sbrHdr->hdrExtra1 =     GetBits(bsi, 1);
-    sbrHdr->hdrExtra2 =     GetBits(bsi, 1);
+  sbrHdr->ampRes = GetBits(bsi, 1);
+  sbrHdr->startFreq = GetBits(bsi, 4);
+  sbrHdr->stopFreq = GetBits(bsi, 4);
+  sbrHdr->crossOverBand = GetBits(bsi, 3);
+  sbrHdr->resBitsHdr = GetBits(bsi, 2);
+  sbrHdr->hdrExtra1 = GetBits(bsi, 1);
+  sbrHdr->hdrExtra2 = GetBits(bsi, 1);
 
-    if (sbrHdr->hdrExtra1) {
-        sbrHdr->freqScale =    GetBits(bsi, 2);
-        sbrHdr->alterScale =   GetBits(bsi, 1);
-        sbrHdr->noiseBands =   GetBits(bsi, 2);
-    } else {
-        /* defaults */
-        sbrHdr->freqScale =    2;
-        sbrHdr->alterScale =   1;
-        sbrHdr->noiseBands =   2;
-    }
+  if (sbrHdr->hdrExtra1) {
+    sbrHdr->freqScale = GetBits(bsi, 2);
+    sbrHdr->alterScale = GetBits(bsi, 1);
+    sbrHdr->noiseBands = GetBits(bsi, 2);
+  } else {
+    /* defaults */
+    sbrHdr->freqScale = 2;
+    sbrHdr->alterScale = 1;
+    sbrHdr->noiseBands = 2;
+  }
 
-    if (sbrHdr->hdrExtra2) {
-        sbrHdr->limiterBands = GetBits(bsi, 2);
-        sbrHdr->limiterGains = GetBits(bsi, 2);
-        sbrHdr->interpFreq =   GetBits(bsi, 1);
-        sbrHdr->smoothMode =   GetBits(bsi, 1);
-    } else {
-        /* defaults */
-        sbrHdr->limiterBands = 2;
-        sbrHdr->limiterGains = 2;
-        sbrHdr->interpFreq =   1;
-        sbrHdr->smoothMode =   1;
-    }
-    sbrHdr->count++;
+  if (sbrHdr->hdrExtra2) {
+    sbrHdr->limiterBands = GetBits(bsi, 2);
+    sbrHdr->limiterGains = GetBits(bsi, 2);
+    sbrHdr->interpFreq = GetBits(bsi, 1);
+    sbrHdr->smoothMode = GetBits(bsi, 1);
+  } else {
+    /* defaults */
+    sbrHdr->limiterBands = 2;
+    sbrHdr->limiterGains = 2;
+    sbrHdr->interpFreq = 1;
+    sbrHdr->smoothMode = 1;
+  }
+  sbrHdr->count++;
 
-    /* if any of these have changed from previous frame, reset the SBR module */
-    if (sbrHdr->startFreq != sbrHdrPrev.startFreq || sbrHdr->stopFreq != sbrHdrPrev.stopFreq ||
-            sbrHdr->freqScale != sbrHdrPrev.freqScale || sbrHdr->alterScale != sbrHdrPrev.alterScale ||
-            sbrHdr->crossOverBand != sbrHdrPrev.crossOverBand || sbrHdr->noiseBands != sbrHdrPrev.noiseBands
-       ) {
-        return -1;
-    } else {
-        return 0;
-    }
+  /* if any of these have changed from previous frame, reset the SBR module */
+  if (sbrHdr->startFreq != sbrHdrPrev.startFreq || sbrHdr->stopFreq != sbrHdrPrev.stopFreq ||
+      sbrHdr->freqScale != sbrHdrPrev.freqScale || sbrHdr->alterScale != sbrHdrPrev.alterScale ||
+      sbrHdr->crossOverBand != sbrHdrPrev.crossOverBand || sbrHdr->noiseBands != sbrHdrPrev.noiseBands) {
+    return -1;
+  } else {
+    return 0;
+  }
 }
 
 /* cLog2[i] = ceil(log2(i)) (disregard i == 0) */
@@ -146,14 +145,14 @@ static const unsigned char cLog2[9] = {0, 0, 1, 2, 2, 3, 3, 3, 3};
 
     Return:      none
  **************************************************************************************/
-static void SetDefaultSBRGrid(SBRGrid *sbrGrid) {
-    sbrGrid->numEnv = 1;
-    sbrGrid->freqRes[0] = 0;
-    sbrGrid->envTimeBorder[0] = 0;
-    sbrGrid->envTimeBorder[1] = NUM_TIME_SLOTS * SAMPLES_PER_SLOT;
-    sbrGrid->numNoiseFloors = 1;
-    sbrGrid->noiseTimeBorder[0] = 0;
-    sbrGrid->noiseTimeBorder[1] = NUM_TIME_SLOTS * SAMPLES_PER_SLOT;
+static void SetDefaultSBRGrid(SBRGrid* sbrGrid) {
+  sbrGrid->numEnv = 1;
+  sbrGrid->freqRes[0] = 0;
+  sbrGrid->envTimeBorder[0] = 0;
+  sbrGrid->envTimeBorder[1] = NUM_TIME_SLOTS * SAMPLES_PER_SLOT;
+  sbrGrid->numNoiseFloors = 1;
+  sbrGrid->noiseTimeBorder[0] = 0;
+  sbrGrid->noiseTimeBorder[1] = NUM_TIME_SLOTS * SAMPLES_PER_SLOT;
 }
 
 /**************************************************************************************
@@ -168,216 +167,215 @@ static void SetDefaultSBRGrid(SBRGrid *sbrGrid) {
 
     Return:      none
  **************************************************************************************/
-static void UnpackSBRGrid(BitStreamInfo *bsi, SBRHeader *sbrHdr, SBRGrid *sbrGrid) {
-    int numEnvRaw, env, rel, pBits, border, middleBorder = 0, freqRes;
-    unsigned char relBordLead[MAX_NUM_ENV], relBordTrail[MAX_NUM_ENV];
-    unsigned char relBorder0[3], relBorder1[3], relBorder[3];
-    unsigned char numRelBorder0, numRelBorder1, numRelBorder, numRelLead = 0, numRelTrail;
-    unsigned char absBordLead = 0, absBordTrail = 0, absBorder;
+static void UnpackSBRGrid(BitStreamInfo* bsi, SBRHeader* sbrHdr, SBRGrid* sbrGrid) {
+  int numEnvRaw, env, rel, pBits, border, middleBorder = 0, freqRes;
+  unsigned char relBordLead[MAX_NUM_ENV], relBordTrail[MAX_NUM_ENV];
+  unsigned char relBorder0[3], relBorder1[3], relBorder[3];
+  unsigned char numRelBorder0, numRelBorder1, numRelBorder, numRelLead = 0, numRelTrail;
+  unsigned char absBordLead = 0, absBordTrail = 0, absBorder;
 
-    sbrGrid->ampResFrame = sbrHdr->ampRes;
-    sbrGrid->frameClass = GetBits(bsi, 2);
-    switch (sbrGrid->frameClass) {
-
+  sbrGrid->ampResFrame = sbrHdr->ampRes;
+  sbrGrid->frameClass = GetBits(bsi, 2);
+  switch (sbrGrid->frameClass) {
     case SBR_GRID_FIXFIX:
-        numEnvRaw = GetBits(bsi, 2);
-        /* 3 would give 8 envelopes; the format allows at most 4 */
-        if (numEnvRaw > 2) {
-            numEnvRaw = 2;
-        }
-        sbrGrid->numEnv = (1 << numEnvRaw);
-        if (sbrGrid->numEnv == 1) {
-            sbrGrid->ampResFrame = 0;
-        }
+      numEnvRaw = GetBits(bsi, 2);
+      /* 3 would give 8 envelopes; the format allows at most 4 */
+      if (numEnvRaw > 2) {
+        numEnvRaw = 2;
+      }
+      sbrGrid->numEnv = (1 << numEnvRaw);
+      if (sbrGrid->numEnv == 1) {
+        sbrGrid->ampResFrame = 0;
+      }
 
-        ASSERT(sbrGrid->numEnv == 1 || sbrGrid->numEnv == 2 || sbrGrid->numEnv == 4);
+      ASSERT(sbrGrid->numEnv == 1 || sbrGrid->numEnv == 2 || sbrGrid->numEnv == 4);
 
-        sbrGrid->freqRes[0] = GetBits(bsi, 1);
-        for (env = 1; env < sbrGrid->numEnv; env++) {
-            sbrGrid->freqRes[env] = sbrGrid->freqRes[0];
-        }
+      sbrGrid->freqRes[0] = GetBits(bsi, 1);
+      for (env = 1; env < sbrGrid->numEnv; env++) {
+        sbrGrid->freqRes[env] = sbrGrid->freqRes[0];
+      }
 
-        absBordLead =  0;
-        absBordTrail = NUM_TIME_SLOTS;
-        numRelLead =   sbrGrid->numEnv - 1;
-        numRelTrail =  0;
+      absBordLead = 0;
+      absBordTrail = NUM_TIME_SLOTS;
+      numRelLead = sbrGrid->numEnv - 1;
+      numRelTrail = 0;
 
-        /* numEnv = 1, 2, or 4 */
-        if (sbrGrid->numEnv == 1) {
-            border = NUM_TIME_SLOTS / 1;
-        } else if (sbrGrid->numEnv == 2)	{
-            border = NUM_TIME_SLOTS / 2;
-        } else {
-            border = NUM_TIME_SLOTS / 4;
-        }
+      /* numEnv = 1, 2, or 4 */
+      if (sbrGrid->numEnv == 1) {
+        border = NUM_TIME_SLOTS / 1;
+      } else if (sbrGrid->numEnv == 2) {
+        border = NUM_TIME_SLOTS / 2;
+      } else {
+        border = NUM_TIME_SLOTS / 4;
+      }
 
-        for (rel = 0; rel < numRelLead && rel < MAX_NUM_ENV; rel++) {
-            relBordLead[rel] = border;
-        }
+      for (rel = 0; rel < numRelLead && rel < MAX_NUM_ENV; rel++) {
+        relBordLead[rel] = border;
+      }
 
-        middleBorder = (sbrGrid->numEnv >> 1);
+      middleBorder = (sbrGrid->numEnv >> 1);
 
-        break;
+      break;
 
     case SBR_GRID_FIXVAR:
-        absBorder = GetBits(bsi, 2) + NUM_TIME_SLOTS;
-        numRelBorder = GetBits(bsi, 2);
-        sbrGrid->numEnv = numRelBorder + 1;
-        for (rel = 0; rel < numRelBorder && rel < 3; rel++) {
-            relBorder[rel] = 2 * GetBits(bsi, 2) + 2;
-        }
+      absBorder = GetBits(bsi, 2) + NUM_TIME_SLOTS;
+      numRelBorder = GetBits(bsi, 2);
+      sbrGrid->numEnv = numRelBorder + 1;
+      for (rel = 0; rel < numRelBorder && rel < 3; rel++) {
+        relBorder[rel] = 2 * GetBits(bsi, 2) + 2;
+      }
 
-        pBits = cLog2[sbrGrid->numEnv + 1];
-        sbrGrid->pointer = GetBits(bsi, pBits);
+      pBits = cLog2[sbrGrid->numEnv + 1];
+      sbrGrid->pointer = GetBits(bsi, pBits);
 
-        for (env = sbrGrid->numEnv - 1; env >= 0; env--) {
-            sbrGrid->freqRes[env] = GetBits(bsi, 1);
-        }
+      for (env = sbrGrid->numEnv - 1; env >= 0; env--) {
+        sbrGrid->freqRes[env] = GetBits(bsi, 1);
+      }
 
-        absBordLead =  0;
-        absBordTrail = absBorder;
-        numRelLead =   0;
-        numRelTrail =  numRelBorder;
+      absBordLead = 0;
+      absBordTrail = absBorder;
+      numRelLead = 0;
+      numRelTrail = numRelBorder;
 
-        for (rel = 0; rel < numRelTrail; rel++) {
-            relBordTrail[rel] = relBorder[rel];
-        }
+      for (rel = 0; rel < numRelTrail; rel++) {
+        relBordTrail[rel] = relBorder[rel];
+      }
 
-        if (sbrGrid->pointer > 1) {
-            middleBorder = sbrGrid->numEnv + 1 - sbrGrid->pointer;
-        } else {
-            middleBorder = sbrGrid->numEnv - 1;
-        }
+      if (sbrGrid->pointer > 1) {
+        middleBorder = sbrGrid->numEnv + 1 - sbrGrid->pointer;
+      } else {
+        middleBorder = sbrGrid->numEnv - 1;
+      }
 
-        break;
+      break;
 
     case SBR_GRID_VARFIX:
-        absBorder = GetBits(bsi, 2);
-        numRelBorder = GetBits(bsi, 2);
-        sbrGrid->numEnv = numRelBorder + 1;
-        for (rel = 0; rel < numRelBorder && rel < 3; rel++) {
-            relBorder[rel] = 2 * GetBits(bsi, 2) + 2;
+      absBorder = GetBits(bsi, 2);
+      numRelBorder = GetBits(bsi, 2);
+      sbrGrid->numEnv = numRelBorder + 1;
+      for (rel = 0; rel < numRelBorder && rel < 3; rel++) {
+        relBorder[rel] = 2 * GetBits(bsi, 2) + 2;
+      }
+
+      pBits = cLog2[sbrGrid->numEnv + 1];
+      sbrGrid->pointer = GetBits(bsi, pBits);
+
+      /* numEnv can exceed the destination array: consume all bits but only store what fits. */
+      for (env = 0; env < sbrGrid->numEnv; env++) {
+        freqRes = GetBits(bsi, 1);
+        if (env < MAX_NUM_ENV) {
+          sbrGrid->freqRes[env] = freqRes;
         }
+      }
 
-        pBits = cLog2[sbrGrid->numEnv + 1];
-        sbrGrid->pointer = GetBits(bsi, pBits);
+      absBordLead = absBorder;
+      absBordTrail = NUM_TIME_SLOTS;
+      numRelLead = numRelBorder;
+      numRelTrail = 0;
 
-        /* numEnv can exceed the destination array: consume all bits but only store what fits. */
-        for (env = 0; env < sbrGrid->numEnv; env++) {
-            freqRes = GetBits(bsi, 1);
-            if (env < MAX_NUM_ENV) {
-                sbrGrid->freqRes[env] = freqRes;
-            }
-        }
+      for (rel = 0; rel < numRelLead; rel++) {
+        relBordLead[rel] = relBorder[rel];
+      }
 
-        absBordLead =  absBorder;
-        absBordTrail = NUM_TIME_SLOTS;
-        numRelLead =   numRelBorder;
-        numRelTrail =  0;
+      if (sbrGrid->pointer == 0) {
+        middleBorder = 1;
+      } else if (sbrGrid->pointer == 1) {
+        middleBorder = sbrGrid->numEnv - 1;
+      } else {
+        middleBorder = sbrGrid->pointer - 1;
+      }
 
-        for (rel = 0; rel < numRelLead; rel++) {
-            relBordLead[rel] = relBorder[rel];
-        }
-
-        if (sbrGrid->pointer == 0) {
-            middleBorder = 1;
-        } else if (sbrGrid->pointer == 1) {
-            middleBorder = sbrGrid->numEnv - 1;
-        } else {
-            middleBorder = sbrGrid->pointer - 1;
-        }
-
-        break;
+      break;
 
     case SBR_GRID_VARVAR:
-        absBordLead =   GetBits(bsi, 2);	/* absBorder0 */
-        absBordTrail =  GetBits(bsi, 2) + NUM_TIME_SLOTS;	/* absBorder1 */
-        numRelBorder0 = GetBits(bsi, 2);
-        numRelBorder1 = GetBits(bsi, 2);
+      absBordLead = GetBits(bsi, 2);                   /* absBorder0 */
+      absBordTrail = GetBits(bsi, 2) + NUM_TIME_SLOTS; /* absBorder1 */
+      numRelBorder0 = GetBits(bsi, 2);
+      numRelBorder1 = GetBits(bsi, 2);
 
-        sbrGrid->numEnv = numRelBorder0 + numRelBorder1 + 1;
-        ASSERT(sbrGrid->numEnv <= 5);
+      sbrGrid->numEnv = numRelBorder0 + numRelBorder1 + 1;
+      ASSERT(sbrGrid->numEnv <= 5);
 
-        for (rel = 0; rel < numRelBorder0 && rel < 3; rel++) {
-            relBorder0[rel] = 2 * GetBits(bsi, 2) + 2;
-        }
+      for (rel = 0; rel < numRelBorder0 && rel < 3; rel++) {
+        relBorder0[rel] = 2 * GetBits(bsi, 2) + 2;
+      }
 
-        for (rel = 0; rel < numRelBorder1 && rel < 3; rel++) {
-            relBorder1[rel] = 2 * GetBits(bsi, 2) + 2;
-        }
+      for (rel = 0; rel < numRelBorder1 && rel < 3; rel++) {
+        relBorder1[rel] = 2 * GetBits(bsi, 2) + 2;
+      }
 
-        pBits = cLog2[numRelBorder0 + numRelBorder1 + 2];
-        sbrGrid->pointer = GetBits(bsi, pBits);
+      pBits = cLog2[numRelBorder0 + numRelBorder1 + 2];
+      sbrGrid->pointer = GetBits(bsi, pBits);
 
-        for (env = 0; env < sbrGrid->numEnv && env < MAX_NUM_ENV; env++) {
-            sbrGrid->freqRes[env] = GetBits(bsi, 1);
-        }
+      for (env = 0; env < sbrGrid->numEnv && env < MAX_NUM_ENV; env++) {
+        sbrGrid->freqRes[env] = GetBits(bsi, 1);
+      }
 
-        numRelLead =  numRelBorder0;
-        numRelTrail = numRelBorder1;
+      numRelLead = numRelBorder0;
+      numRelTrail = numRelBorder1;
 
-        for (rel = 0; rel < numRelLead; rel++) {
-            relBordLead[rel] = relBorder0[rel];
-        }
+      for (rel = 0; rel < numRelLead; rel++) {
+        relBordLead[rel] = relBorder0[rel];
+      }
 
-        for (rel = 0; rel < numRelTrail; rel++) {
-            relBordTrail[rel] = relBorder1[rel];
-        }
+      for (rel = 0; rel < numRelTrail; rel++) {
+        relBordTrail[rel] = relBorder1[rel];
+      }
 
-        if (sbrGrid->pointer > 1) {
-            middleBorder = sbrGrid->numEnv + 1 - sbrGrid->pointer;
-        } else {
-            middleBorder = sbrGrid->numEnv - 1;
-        }
+      if (sbrGrid->pointer > 1) {
+        middleBorder = sbrGrid->numEnv + 1 - sbrGrid->pointer;
+      } else {
+        middleBorder = sbrGrid->numEnv - 1;
+      }
 
-        break;
+      break;
+  }
+
+  /*  the field widths allow more envelopes (VARVAR: up to 7) than the
+      per-envelope arrays hold, and a middle border past the last one */
+  if (sbrGrid->numEnv > MAX_NUM_ENV || middleBorder < 0 || middleBorder > sbrGrid->numEnv) {
+    SetDefaultSBRGrid(sbrGrid);
+    return;
+  }
+
+  /* build time border vector */
+  sbrGrid->envTimeBorder[0] = absBordLead * SAMPLES_PER_SLOT;
+
+  rel = 0;
+  border = absBordLead;
+  for (env = 1; env <= numRelLead; env++) {
+    border += relBordLead[rel++];
+    sbrGrid->envTimeBorder[env] = border * SAMPLES_PER_SLOT;
+  }
+
+  rel = 0;
+  border = absBordTrail;
+  for (env = sbrGrid->numEnv - 1; env > numRelLead; env--) {
+    border -= relBordTrail[rel++];
+    sbrGrid->envTimeBorder[env] = border * SAMPLES_PER_SLOT;
+  }
+
+  sbrGrid->envTimeBorder[sbrGrid->numEnv] = absBordTrail * SAMPLES_PER_SLOT;
+
+  /*  relative borders can overlap or run backwards; every envelope must
+      span at least one time slot (4.6.18.3.3) */
+  for (env = 0; env < sbrGrid->numEnv; env++) {
+    if (sbrGrid->envTimeBorder[env + 1] <= sbrGrid->envTimeBorder[env]) {
+      SetDefaultSBRGrid(sbrGrid);
+      return;
     }
+  }
 
-    /*  the field widths allow more envelopes (VARVAR: up to 7) than the
-        per-envelope arrays hold, and a middle border past the last one */
-    if (sbrGrid->numEnv > MAX_NUM_ENV || middleBorder < 0 || middleBorder > sbrGrid->numEnv) {
-        SetDefaultSBRGrid(sbrGrid);
-        return;
-    }
-
-    /* build time border vector */
-    sbrGrid->envTimeBorder[0] = absBordLead * SAMPLES_PER_SLOT;
-
-    rel = 0;
-    border = absBordLead;
-    for (env = 1; env <= numRelLead; env++) {
-        border += relBordLead[rel++];
-        sbrGrid->envTimeBorder[env] = border * SAMPLES_PER_SLOT;
-    }
-
-    rel = 0;
-    border = absBordTrail;
-    for (env = sbrGrid->numEnv - 1; env > numRelLead; env--) {
-        border -= relBordTrail[rel++];
-        sbrGrid->envTimeBorder[env] = border * SAMPLES_PER_SLOT;
-    }
-
-    sbrGrid->envTimeBorder[sbrGrid->numEnv] = absBordTrail * SAMPLES_PER_SLOT;
-
-    /*  relative borders can overlap or run backwards; every envelope must
-        span at least one time slot (4.6.18.3.3) */
-    for (env = 0; env < sbrGrid->numEnv; env++) {
-        if (sbrGrid->envTimeBorder[env + 1] <= sbrGrid->envTimeBorder[env]) {
-            SetDefaultSBRGrid(sbrGrid);
-            return;
-        }
-    }
-
-    if (sbrGrid->numEnv > 1) {
-        sbrGrid->numNoiseFloors = 2;
-        sbrGrid->noiseTimeBorder[0] = sbrGrid->envTimeBorder[0];
-        sbrGrid->noiseTimeBorder[1] = sbrGrid->envTimeBorder[middleBorder];
-        sbrGrid->noiseTimeBorder[2] = sbrGrid->envTimeBorder[sbrGrid->numEnv];
-    } else {
-        sbrGrid->numNoiseFloors = 1;
-        sbrGrid->noiseTimeBorder[0] = sbrGrid->envTimeBorder[0];
-        sbrGrid->noiseTimeBorder[1] = sbrGrid->envTimeBorder[1];
-    }
+  if (sbrGrid->numEnv > 1) {
+    sbrGrid->numNoiseFloors = 2;
+    sbrGrid->noiseTimeBorder[0] = sbrGrid->envTimeBorder[0];
+    sbrGrid->noiseTimeBorder[1] = sbrGrid->envTimeBorder[middleBorder];
+    sbrGrid->noiseTimeBorder[2] = sbrGrid->envTimeBorder[sbrGrid->numEnv];
+  } else {
+    sbrGrid->numNoiseFloors = 1;
+    sbrGrid->noiseTimeBorder[0] = sbrGrid->envTimeBorder[0];
+    sbrGrid->noiseTimeBorder[1] = sbrGrid->envTimeBorder[1];
+  }
 }
 
 /**************************************************************************************
@@ -393,17 +391,17 @@ static void UnpackSBRGrid(BitStreamInfo *bsi, SBRHeader *sbrHdr, SBRGrid *sbrGri
 
     Return:      none
  **************************************************************************************/
-static void UnpackDeltaTimeFreq(BitStreamInfo *bsi, int numEnv, unsigned char *deltaFlagEnv,
-                                int numNoiseFloors, unsigned char *deltaFlagNoise) {
-    int env, noiseFloor;
+static void UnpackDeltaTimeFreq(BitStreamInfo* bsi, int numEnv, unsigned char* deltaFlagEnv, int numNoiseFloors,
+                                unsigned char* deltaFlagNoise) {
+  int env, noiseFloor;
 
-    for (env = 0; env < numEnv; env++) {
-        deltaFlagEnv[env] = GetBits(bsi, 1);
-    }
+  for (env = 0; env < numEnv; env++) {
+    deltaFlagEnv[env] = GetBits(bsi, 1);
+  }
 
-    for (noiseFloor = 0; noiseFloor < numNoiseFloors; noiseFloor++) {
-        deltaFlagNoise[noiseFloor] = GetBits(bsi, 1);
-    }
+  for (noiseFloor = 0; noiseFloor < numNoiseFloors; noiseFloor++) {
+    deltaFlagNoise[noiseFloor] = GetBits(bsi, 1);
+  }
 }
 
 /**************************************************************************************
@@ -418,12 +416,12 @@ static void UnpackDeltaTimeFreq(BitStreamInfo *bsi, int numEnv, unsigned char *d
 
     Return:      none
  **************************************************************************************/
-static void UnpackInverseFilterMode(BitStreamInfo *bsi, int numNoiseFloorBands, unsigned char *mode) {
-    int n;
+static void UnpackInverseFilterMode(BitStreamInfo* bsi, int numNoiseFloorBands, unsigned char* mode) {
+  int n;
 
-    for (n = 0; n < numNoiseFloorBands; n++) {
-        mode[n] = GetBits(bsi, 2);
-    }
+  for (n = 0; n < numNoiseFloorBands; n++) {
+    mode[n] = GetBits(bsi, 2);
+  }
 }
 
 /**************************************************************************************
@@ -438,20 +436,20 @@ static void UnpackInverseFilterMode(BitStreamInfo *bsi, int numNoiseFloorBands, 
 
     Return:      none
  **************************************************************************************/
-static void UnpackSinusoids(BitStreamInfo *bsi, int nHigh, int addHarmonicFlag, unsigned char *addHarmonic) {
-    int n;
+static void UnpackSinusoids(BitStreamInfo* bsi, int nHigh, int addHarmonicFlag, unsigned char* addHarmonic) {
+  int n;
 
-    n = 0;
-    if (addHarmonicFlag) {
-        for (; n < nHigh; n++) {
-            addHarmonic[n] = GetBits(bsi, 1);
-        }
+  n = 0;
+  if (addHarmonicFlag) {
+    for (; n < nHigh; n++) {
+      addHarmonic[n] = GetBits(bsi, 1);
     }
+  }
 
-    /* zero out unused bands */
-    for (; n < MAX_QMF_BANDS; n++) {
-        addHarmonic[n] = 0;
-    }
+  /* zero out unused bands */
+  for (; n < MAX_QMF_BANDS; n++) {
+    addHarmonic[n] = 0;
+  }
 }
 
 /**************************************************************************************
@@ -465,26 +463,26 @@ static void UnpackSinusoids(BitStreamInfo *bsi, int nHigh, int addHarmonicFlag, 
 
     Return:      none
  **************************************************************************************/
-static void CopyCouplingGrid(SBRGrid *sbrGridLeft, SBRGrid *sbrGridRight) {
-    int env, noiseFloor;
+static void CopyCouplingGrid(SBRGrid* sbrGridLeft, SBRGrid* sbrGridRight) {
+  int env, noiseFloor;
 
-    sbrGridRight->frameClass =     sbrGridLeft->frameClass;
-    sbrGridRight->ampResFrame =    sbrGridLeft->ampResFrame;
-    sbrGridRight->pointer =        sbrGridLeft->pointer;
+  sbrGridRight->frameClass = sbrGridLeft->frameClass;
+  sbrGridRight->ampResFrame = sbrGridLeft->ampResFrame;
+  sbrGridRight->pointer = sbrGridLeft->pointer;
 
-    sbrGridRight->numEnv =         sbrGridLeft->numEnv;
-    for (env = 0; env < sbrGridLeft->numEnv; env++) {
-        sbrGridRight->envTimeBorder[env] = sbrGridLeft->envTimeBorder[env];
-        sbrGridRight->freqRes[env] =       sbrGridLeft->freqRes[env];
-    }
-    sbrGridRight->envTimeBorder[env] = sbrGridLeft->envTimeBorder[env];	/* borders are [0, numEnv] inclusive */
+  sbrGridRight->numEnv = sbrGridLeft->numEnv;
+  for (env = 0; env < sbrGridLeft->numEnv; env++) {
+    sbrGridRight->envTimeBorder[env] = sbrGridLeft->envTimeBorder[env];
+    sbrGridRight->freqRes[env] = sbrGridLeft->freqRes[env];
+  }
+  sbrGridRight->envTimeBorder[env] = sbrGridLeft->envTimeBorder[env]; /* borders are [0, numEnv] inclusive */
 
-    sbrGridRight->numNoiseFloors = sbrGridLeft->numNoiseFloors;
-    for (noiseFloor = 0; noiseFloor <= sbrGridLeft->numNoiseFloors; noiseFloor++) {
-        sbrGridRight->noiseTimeBorder[noiseFloor] = sbrGridLeft->noiseTimeBorder[noiseFloor];
-    }
+  sbrGridRight->numNoiseFloors = sbrGridLeft->numNoiseFloors;
+  for (noiseFloor = 0; noiseFloor <= sbrGridLeft->numNoiseFloors; noiseFloor++) {
+    sbrGridRight->noiseTimeBorder[noiseFloor] = sbrGridLeft->noiseTimeBorder[noiseFloor];
+  }
 
-    /* numEnvPrev, numNoiseFloorsPrev, freqResPrev are updated in DecodeSBREnvelope() and DecodeSBRNoise() */
+  /* numEnvPrev, numNoiseFloorsPrev, freqResPrev are updated in DecodeSBREnvelope() and DecodeSBRNoise() */
 }
 
 /**************************************************************************************
@@ -499,12 +497,12 @@ static void CopyCouplingGrid(SBRGrid *sbrGridLeft, SBRGrid *sbrGridRight) {
 
     Return:      none
  **************************************************************************************/
-static void CopyCouplingInverseFilterMode(int numNoiseFloorBands, unsigned char *modeLeft, unsigned char *modeRight) {
-    int band;
+static void CopyCouplingInverseFilterMode(int numNoiseFloorBands, unsigned char* modeLeft, unsigned char* modeRight) {
+  int band;
 
-    for (band = 0; band < numNoiseFloorBands; band++) {
-        modeRight[band] = modeLeft[band];
-    }
+  for (band = 0; band < numNoiseFloorBands; band++) {
+    modeRight[band] = modeLeft[band];
+  }
 }
 
 /**************************************************************************************
@@ -522,43 +520,44 @@ static void CopyCouplingInverseFilterMode(int numNoiseFloorBands, unsigned char 
 
     Return:      none
  **************************************************************************************/
-void UnpackSBRSingleChannel(BitStreamInfo *bsi, PSInfoSBR *psi, int chBase) {
-    int bitsLeft;
-    SBRHeader *sbrHdr = &(psi->sbrHdr[chBase]);
-    SBRGrid *sbrGridL = &(psi->sbrGrid[chBase + 0]);
-    SBRFreq *sbrFreq =  &(psi->sbrFreq[chBase]);
-    SBRChan *sbrChanL = &(psi->sbrChan[chBase + 0]);
+void UnpackSBRSingleChannel(BitStreamInfo* bsi, PSInfoSBR* psi, int chBase) {
+  int bitsLeft;
+  SBRHeader* sbrHdr = &(psi->sbrHdr[chBase]);
+  SBRGrid* sbrGridL = &(psi->sbrGrid[chBase + 0]);
+  SBRFreq* sbrFreq = &(psi->sbrFreq[chBase]);
+  SBRChan* sbrChanL = &(psi->sbrChan[chBase + 0]);
 
-    psi->dataExtra = GetBits(bsi, 1);
-    if (psi->dataExtra) {
-        psi->resBitsData = GetBits(bsi, 4);
+  psi->dataExtra = GetBits(bsi, 1);
+  if (psi->dataExtra) {
+    psi->resBitsData = GetBits(bsi, 4);
+  }
+
+  UnpackSBRGrid(bsi, sbrHdr, sbrGridL);
+  UnpackDeltaTimeFreq(bsi, sbrGridL->numEnv, sbrChanL->deltaFlagEnv, sbrGridL->numNoiseFloors,
+                      sbrChanL->deltaFlagNoise);
+  UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1]);
+
+  DecodeSBREnvelope(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
+  DecodeSBRNoise(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
+
+  sbrChanL->addHarmonicFlag[1] = GetBits(bsi, 1);
+  UnpackSinusoids(bsi, sbrFreq->nHigh, sbrChanL->addHarmonicFlag[1], sbrChanL->addHarmonic[1]);
+
+  psi->extendedDataPresent = GetBits(bsi, 1);
+  if (psi->extendedDataPresent) {
+    psi->extendedDataSize = GetBits(bsi, 4);
+    if (psi->extendedDataSize == 15) {
+      psi->extendedDataSize += GetBits(bsi, 8);
     }
 
-    UnpackSBRGrid(bsi, sbrHdr, sbrGridL);
-    UnpackDeltaTimeFreq(bsi, sbrGridL->numEnv, sbrChanL->deltaFlagEnv, sbrGridL->numNoiseFloors, sbrChanL->deltaFlagNoise);
-    UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1]);
+    bitsLeft = 8 * psi->extendedDataSize;
 
-    DecodeSBREnvelope(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
-    DecodeSBRNoise(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
-
-    sbrChanL->addHarmonicFlag[1] = GetBits(bsi, 1);
-    UnpackSinusoids(bsi, sbrFreq->nHigh, sbrChanL->addHarmonicFlag[1], sbrChanL->addHarmonic[1]);
-
-    psi->extendedDataPresent = GetBits(bsi, 1);
-    if (psi->extendedDataPresent) {
-        psi->extendedDataSize = GetBits(bsi, 4);
-        if (psi->extendedDataSize == 15) {
-            psi->extendedDataSize += GetBits(bsi, 8);
-        }
-
-        bitsLeft = 8 * psi->extendedDataSize;
-
-        /* get ID, unpack extension info, do whatever is necessary with it... */
-        while (bitsLeft > 0) {
-            GetBits(bsi, 8);
-            bitsLeft -= 8;
-        }
+    /* get ID, unpack extension info, do whatever is necessary with it... */
+    while (bitsLeft > 0) {
+      GetBits(bsi, 8);
+      bitsLeft -= 8;
     }
+  }
 }
 
 /**************************************************************************************
@@ -576,72 +575,76 @@ void UnpackSBRSingleChannel(BitStreamInfo *bsi, PSInfoSBR *psi, int chBase) {
 
     Return:      none
  **************************************************************************************/
-void UnpackSBRChannelPair(BitStreamInfo *bsi, PSInfoSBR *psi, int chBase) {
-    int bitsLeft;
-    SBRHeader *sbrHdr = &(psi->sbrHdr[chBase]);
-    SBRGrid *sbrGridL = &(psi->sbrGrid[chBase + 0]), *sbrGridR = &(psi->sbrGrid[chBase + 1]);
-    SBRFreq *sbrFreq =  &(psi->sbrFreq[chBase]);
-    SBRChan *sbrChanL = &(psi->sbrChan[chBase + 0]), *sbrChanR = &(psi->sbrChan[chBase + 1]);
+void UnpackSBRChannelPair(BitStreamInfo* bsi, PSInfoSBR* psi, int chBase) {
+  int bitsLeft;
+  SBRHeader* sbrHdr = &(psi->sbrHdr[chBase]);
+  SBRGrid *sbrGridL = &(psi->sbrGrid[chBase + 0]), *sbrGridR = &(psi->sbrGrid[chBase + 1]);
+  SBRFreq* sbrFreq = &(psi->sbrFreq[chBase]);
+  SBRChan *sbrChanL = &(psi->sbrChan[chBase + 0]), *sbrChanR = &(psi->sbrChan[chBase + 1]);
 
-    psi->dataExtra = GetBits(bsi, 1);
-    if (psi->dataExtra) {
-        psi->resBitsData = GetBits(bsi, 4);
-        psi->resBitsData = GetBits(bsi, 4);
+  psi->dataExtra = GetBits(bsi, 1);
+  if (psi->dataExtra) {
+    psi->resBitsData = GetBits(bsi, 4);
+    psi->resBitsData = GetBits(bsi, 4);
+  }
+
+  psi->couplingFlag = GetBits(bsi, 1);
+  if (psi->couplingFlag) {
+    UnpackSBRGrid(bsi, sbrHdr, sbrGridL);
+    CopyCouplingGrid(sbrGridL, sbrGridR);
+
+    UnpackDeltaTimeFreq(bsi, sbrGridL->numEnv, sbrChanL->deltaFlagEnv, sbrGridL->numNoiseFloors,
+                        sbrChanL->deltaFlagNoise);
+    UnpackDeltaTimeFreq(bsi, sbrGridR->numEnv, sbrChanR->deltaFlagEnv, sbrGridR->numNoiseFloors,
+                        sbrChanR->deltaFlagNoise);
+
+    UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1]);
+    CopyCouplingInverseFilterMode(sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1], sbrChanR->invfMode[1]);
+
+    DecodeSBREnvelope(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
+    DecodeSBRNoise(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
+    DecodeSBREnvelope(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
+    DecodeSBRNoise(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
+
+    /* pass RIGHT sbrChan struct */
+    UncoupleSBREnvelope(psi, sbrGridL, sbrFreq, sbrChanR);
+    UncoupleSBRNoise(psi, sbrGridL, sbrFreq, sbrChanR);
+
+  } else {
+    UnpackSBRGrid(bsi, sbrHdr, sbrGridL);
+    UnpackSBRGrid(bsi, sbrHdr, sbrGridR);
+    UnpackDeltaTimeFreq(bsi, sbrGridL->numEnv, sbrChanL->deltaFlagEnv, sbrGridL->numNoiseFloors,
+                        sbrChanL->deltaFlagNoise);
+    UnpackDeltaTimeFreq(bsi, sbrGridR->numEnv, sbrChanR->deltaFlagEnv, sbrGridR->numNoiseFloors,
+                        sbrChanR->deltaFlagNoise);
+    UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1]);
+    UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanR->invfMode[1]);
+
+    DecodeSBREnvelope(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
+    DecodeSBREnvelope(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
+    DecodeSBRNoise(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
+    DecodeSBRNoise(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
+  }
+
+  sbrChanL->addHarmonicFlag[1] = GetBits(bsi, 1);
+  UnpackSinusoids(bsi, sbrFreq->nHigh, sbrChanL->addHarmonicFlag[1], sbrChanL->addHarmonic[1]);
+
+  sbrChanR->addHarmonicFlag[1] = GetBits(bsi, 1);
+  UnpackSinusoids(bsi, sbrFreq->nHigh, sbrChanR->addHarmonicFlag[1], sbrChanR->addHarmonic[1]);
+
+  psi->extendedDataPresent = GetBits(bsi, 1);
+  if (psi->extendedDataPresent) {
+    psi->extendedDataSize = GetBits(bsi, 4);
+    if (psi->extendedDataSize == 15) {
+      psi->extendedDataSize += GetBits(bsi, 8);
     }
 
-    psi->couplingFlag = GetBits(bsi, 1);
-    if (psi->couplingFlag) {
-        UnpackSBRGrid(bsi, sbrHdr, sbrGridL);
-        CopyCouplingGrid(sbrGridL, sbrGridR);
+    bitsLeft = 8 * psi->extendedDataSize;
 
-        UnpackDeltaTimeFreq(bsi, sbrGridL->numEnv, sbrChanL->deltaFlagEnv, sbrGridL->numNoiseFloors, sbrChanL->deltaFlagNoise);
-        UnpackDeltaTimeFreq(bsi, sbrGridR->numEnv, sbrChanR->deltaFlagEnv, sbrGridR->numNoiseFloors, sbrChanR->deltaFlagNoise);
-
-        UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1]);
-        CopyCouplingInverseFilterMode(sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1], sbrChanR->invfMode[1]);
-
-        DecodeSBREnvelope(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
-        DecodeSBRNoise(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
-        DecodeSBREnvelope(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
-        DecodeSBRNoise(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
-
-        /* pass RIGHT sbrChan struct */
-        UncoupleSBREnvelope(psi, sbrGridL, sbrFreq, sbrChanR);
-        UncoupleSBRNoise(psi, sbrGridL, sbrFreq, sbrChanR);
-
-    } else {
-        UnpackSBRGrid(bsi, sbrHdr, sbrGridL);
-        UnpackSBRGrid(bsi, sbrHdr, sbrGridR);
-        UnpackDeltaTimeFreq(bsi, sbrGridL->numEnv, sbrChanL->deltaFlagEnv, sbrGridL->numNoiseFloors, sbrChanL->deltaFlagNoise);
-        UnpackDeltaTimeFreq(bsi, sbrGridR->numEnv, sbrChanR->deltaFlagEnv, sbrGridR->numNoiseFloors, sbrChanR->deltaFlagNoise);
-        UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanL->invfMode[1]);
-        UnpackInverseFilterMode(bsi, sbrFreq->numNoiseFloorBands, sbrChanR->invfMode[1]);
-
-        DecodeSBREnvelope(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
-        DecodeSBREnvelope(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
-        DecodeSBRNoise(bsi, psi, sbrGridL, sbrFreq, sbrChanL, 0);
-        DecodeSBRNoise(bsi, psi, sbrGridR, sbrFreq, sbrChanR, 1);
+    /* get ID, unpack extension info, do whatever is necessary with it... */
+    while (bitsLeft > 0) {
+      GetBits(bsi, 8);
+      bitsLeft -= 8;
     }
-
-    sbrChanL->addHarmonicFlag[1] = GetBits(bsi, 1);
-    UnpackSinusoids(bsi, sbrFreq->nHigh, sbrChanL->addHarmonicFlag[1], sbrChanL->addHarmonic[1]);
-
-    sbrChanR->addHarmonicFlag[1] = GetBits(bsi, 1);
-    UnpackSinusoids(bsi, sbrFreq->nHigh, sbrChanR->addHarmonicFlag[1], sbrChanR->addHarmonic[1]);
-
-    psi->extendedDataPresent = GetBits(bsi, 1);
-    if (psi->extendedDataPresent) {
-        psi->extendedDataSize = GetBits(bsi, 4);
-        if (psi->extendedDataSize == 15) {
-            psi->extendedDataSize += GetBits(bsi, 8);
-        }
-
-        bitsLeft = 8 * psi->extendedDataSize;
-
-        /* get ID, unpack extension info, do whatever is necessary with it... */
-        while (bitsLeft > 0) {
-            GetBits(bsi, 8);
-            bitsLeft -= 8;
-        }
-    }
+  }
 }
