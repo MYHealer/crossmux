@@ -102,6 +102,16 @@ class HalDisplay {
   // Power management
   void deepSleep();
 
+  // Idle panel power policy (mogo/ThingsOS-style power optimization, ported as
+  // an independent implementation): fast-refresh paths that keep the panel's
+  // analog rails on between refreshes (0xFC/0xCC partial sequences) otherwise
+  // burn that idle current for as long as a page sits on screen. Call this
+  // from the main loop; after `timeoutMs` without panel activity the analog
+  // circuitry is shut down (RAM and grayscale state survive; the next refresh
+  // re-enables the rails and the driver handles the booster ramp). No-op on
+  // drivers without an end-of-frame power-down.
+  void idlePanelPowerOff(unsigned timeoutMs = 30000);
+
   // Access to frame buffer
   uint8_t* getFrameBuffer() const;
 
@@ -169,6 +179,9 @@ class HalDisplay {
 
  private:
   EInkDisplay einkDisplay;
+  // Millis of the last panel refresh/completion (see idlePanelPowerOff()).
+  unsigned long lastPanelActivityMs = 0;
+  void stampPanelActivity() { lastPanelActivityMs = millis(); }
 };
 
 extern HalDisplay display;

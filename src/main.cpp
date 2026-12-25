@@ -1305,6 +1305,12 @@ void loop() {
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
 
+  // Idle panel power policy (mogo/ThingsOS-style): after 30 s without a
+  // refresh, shut the SSD1677's analog rails down while the page sits on
+  // screen. The next refresh re-enables them automatically. Cheap millis
+  // check; the power-down itself fires once per idle window.
+  display.idlePanelPowerOff(30000);
+
 #if FREEINK_CAP_TOUCH && FREEINK_DEVICE_READPICO
   if (sdFontReloadPending) {
     sdFontReloadPending = false;
