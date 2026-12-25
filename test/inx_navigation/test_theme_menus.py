@@ -685,10 +685,14 @@ def option_highlight(directory):
 #include "InxItemLayout.h"
 #include "fontIds.h"
 struct EpdFontFamily { enum Style { REGULAR, BOLD }; };
+enum Color : uint8_t { LightGray = 5 };
 struct GfxRenderer {
  mutable std::vector<Rect> fills;
  mutable int lightText=0;
  int getLineHeight(int) const { return 18; }
+ int getScreenWidth() const { return 480; }
+ int getScreenHeight() const { return 750; }
+ void fillRectDither(int,int,int,int,Color) const {}
  std::string truncatedText(int,const char* text,int,EpdFontFamily::Style=EpdFontFamily::REGULAR) const { return text; }
  void fillRect(int x,int y,int w,int h,bool black) const { if(black) fills.emplace_back(x,y,w,h); }
  void drawText(int,int,int,const char*,bool black,EpdFontFamily::Style) const { if(!black) ++lightText; }

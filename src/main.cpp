@@ -1309,7 +1309,9 @@ void loop() {
   // refresh, shut the SSD1677's analog rails down while the page sits on
   // screen. The next refresh re-enables them automatically. Cheap millis
   // check; the power-down itself fires once per idle window.
+#ifndef SIMULATOR
   display.idlePanelPowerOff(30000);
+#endif
 
 #if FREEINK_CAP_TOUCH && FREEINK_DEVICE_READPICO
   if (sdFontReloadPending) {

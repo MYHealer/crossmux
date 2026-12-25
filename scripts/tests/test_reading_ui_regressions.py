@@ -1124,6 +1124,7 @@ int main() {
 #define tr(key) #key
 constexpr int kGap=8, kPagePadding=18, kProgressHeight=6;
 Rect screenSafe;
+enum Color : uint8_t { LightGray = 5 };
 class GfxRenderer {
  public:
   mutable Rect clip{};
@@ -1144,6 +1145,7 @@ class GfxRenderer {
   void displayBuffer() const { assert(!clipped); }
   int getLineHeight(int) const { return 18; }
   void fillRect(int,int,int w,int h,bool) const { assert(clipped && w>0 && h>0); }
+  void fillRectDither(int,int,int w,int h,Color) const { assert(clipped && w>0 && h>0); }
   void drawLine(int x,int y,int right,int,bool) const {
     assert(clipped && x==clip.x && right==clip.x+clip.width-1 && y>=clip.y && y<clip.y+clip.height);
   }
