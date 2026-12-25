@@ -1,7 +1,9 @@
 #include "AppsMenuActivity.h"
 
 #include <I18n.h>
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
 #include <MiPlay.h>
+#endif
 
 #include <algorithm>
 #include <cstdint>
@@ -77,8 +79,10 @@ constexpr int kAppCount = static_cast<int>(sizeof(kAppEntries) / sizeof(kAppEntr
 std::string appLabel(const AppEntry& entry) {
   std::string label = I18N.get(entry.titleId);
   if (entry.kind == AppKind::ToggleReceiver) {
+#if defined(CROSSMUX_CAP_MIPLAY) && CROSSMUX_CAP_MIPLAY
     label += " ";
     label += I18N.get(miplay::running() ? StrId::STR_MIPLAY_ON : StrId::STR_MIPLAY_OFF);
+#endif
   } else if (entry.kind == AppKind::ToggleAirKan) {
     label += " ";
     label += I18N.get(receiver_switch::airkanOn() ? StrId::STR_MIPLAY_ON : StrId::STR_MIPLAY_OFF);

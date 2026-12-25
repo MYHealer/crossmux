@@ -112,9 +112,8 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
     a = Timeline()
     a.tap(4.5, "RIGHT")          # Home Tabs focus -> next tab
     a.tap(6.5, "RIGHT")          # -> Apps tab
-    a.tap(8.5, "DOWN")           # focus Apps grid index 0
-    a.tap(10.0, "DOWN")          # index 1 MiPlay
-    a.tap(11.5, "CONFIRM")       # push MiPlay over Apps
+    a.tap(8.5, "DOWN")           # apps list focus row 0 (书库) -> row 1 (MiPlay 音乐)
+    a.tap(11.5, "CONFIRM")       # push MiPlay player over Apps
     a.shot(17.5, out_dir / "A01-clean-player.png")
 
     a.tap(20.0, "UP")            # volume +5 -> 65%
@@ -173,9 +172,8 @@ def build_scenarios(out_dir: Path) -> list[Scenario]:
     b = Timeline()
     b.tap(4.5, "RIGHT")
     b.tap(6.5, "RIGHT")
-    b.tap(8.5, "DOWN")
-    b.tap(10.0, "DOWN")
-    b.tap(11.5, "CONFIRM")       # MiPlay running
+    b.tap(8.5, "DOWN")           # apps list -> row 1 (MiPlay 音乐)
+    b.tap(11.5, "CONFIRM")       # open player; demo receiver starts
     b.tap(16.0, "BACK")          # #1: MiPlay -> Apps (Content focus), music continues
     b.tap(19.5, "BACK")          # #2: Apps Content -> Tabs focus
     b.tap(23.0, "BACK")          # #3: Apps Back -> goHome() (Home, Tabs focus)
