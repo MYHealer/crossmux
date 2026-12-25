@@ -40,6 +40,9 @@ struct RequestOptions {
   bool (*acceptStatus)(int) = nullptr;
   AbortCallback shouldAbort = nullptr;
   void* abortContext = nullptr;
+  // Set to read 30x responses directly (Location / Set-Cookie headers)
+  // instead of following them, e.g. QR-login confirmation endpoints.
+  bool disableAutoRedirect = false;
 };
 
 struct HttpsUrlView {

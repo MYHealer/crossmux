@@ -493,6 +493,7 @@ WeReadHttpClient::Result runRequest(const char* url, const WeReadHttpClient::Req
     config.crt_bundle_attach = esp_crt_bundle_attach;
     config.method = method;
     config.keep_alive_enable = false;
+    config.disable_auto_redirect = options.disableAutoRedirect;
     config.event_handler = onRequestEvent;
     config.user_data = &eventContext;
 
