@@ -111,8 +111,9 @@
 
 #define SF_DQ_OFFSET 15
 #define FBITS_OUT_DQ 20
-#define FBITS_OUT_DQ_OFF (FBITS_OUT_DQ - SF_DQ_OFFSET) /* number of fraction bits out of dequant, including 2^15 bias \
-                                                        */
+#define FBITS_OUT_DQ_OFF                                                                       \
+  (FBITS_OUT_DQ - SF_DQ_OFFSET) /* number of fraction bits out of dequant, including 2^15 bias \
+                                 */
 
 #define FBITS_IN_IMDCT FBITS_OUT_DQ_OFF /* number of fraction bits into IMDCT */
 #define GBITS_IN_DCT4 4                 /* min guard bits in for DCT4 */

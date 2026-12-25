@@ -60,6 +60,8 @@ class FanqieNovelActivity final : public UiListActivity {
   void drawChrome() override;
   void drawFooter() override;
 
+  void rebuildRows();
+
   void beginNetwork();
   void openWifiPicker();
   void startShelfLoad();

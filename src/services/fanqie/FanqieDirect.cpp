@@ -346,8 +346,8 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
       const std::string& key = dscan.key();
       const std::string& value = dscan.value();
       if (key == "book_id" && !value.empty()) {
-        const auto it = std::find_if(shelf.begin(), shelf.end(),
-                                     [&value](const ShelfEntry& e) { return e.bookId == value; });
+        const auto it =
+            std::find_if(shelf.begin(), shelf.end(), [&value](const ShelfEntry& e) { return e.bookId == value; });
         if (it != shelf.end()) idx = static_cast<size_t>(it - shelf.begin());
       } else if (key == "book_name" && dscan.valueIsString() && !value.empty()) {
         std::string t = stripEm(value);
@@ -395,9 +395,7 @@ Error shelf(const std::string& cookie, std::vector<ShelfBook>& out) {
   }
 
   std::copy_if(std::make_move_iterator(details.begin()), std::make_move_iterator(details.end()),
-               std::back_inserter(out), [](const ShelfBook& b) {
-                 return b.bookId[0] != '\0' && b.title[0] != '\0';
-               });
+               std::back_inserter(out), [](const ShelfBook& b) { return b.bookId[0] != '\0' && b.title[0] != '\0'; });
   return out.empty() ? Error::Protocol : Error::Ok;
 }
 
