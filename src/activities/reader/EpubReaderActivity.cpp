@@ -3055,7 +3055,6 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     ~DitherScope() { renderer.setDitherImagesInBw(false); }
   } ditherScope{renderer};
   renderer.setDitherImagesInBw(!imageGrayscale);
-  renderer.setWeakTextAntiAliasing(SETTINGS.textWeakAA != 0);
   const bool pageHasImages = imageGrayscale && page->hasImages();
   const bool pageHasImagesNeedingDecode = pageHasImages && page->hasImagesNeedingDecode();
   if (pageHasImagesNeedingDecode) {

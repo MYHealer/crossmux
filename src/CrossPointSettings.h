@@ -448,9 +448,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t characterSpacing = CHARACTER_SPACING_OFFSET;
   int8_t getCharacterSpacing() const { return static_cast<int8_t>(characterSpacing - CHARACTER_SPACING_OFFSET); }
   uint8_t textAntiAliasing = 1;
-  // Weak AA: only the light-gray edge is painted as gray; dark-gray coverage
-  // stays black (Metalio epd_gray_aa strategy, keeps stroke weight).
-  uint8_t textWeakAA = 0;
   // Per-module SSD1677 analog trim: signed offsets applied on top of every
   // custom LUT's VCOM / VSH2 voltage-tail byte. 0 keeps the table value.
   static constexpr int8_t PANEL_TRIM_MIN = -8;

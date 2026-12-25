@@ -563,11 +563,7 @@ static_assert(dilate2BitCoverage(0, 3, 3, 3, 0) == 0);  // Off preserves the ori
 
 static void draw2BitGlyphPixel(const GfxRenderer& renderer, const GfxRenderer::RenderMode renderMode, const int x,
                                const int y, const bool pixelState, const uint8_t coverage) {
-  // Weak AA folds the dark-gray tier (coverage 2) into solid black (3): the
-  // gray planes skip it and the BW plane already inks it, so only the light-gray
-  // edge stays antialiased and strokes keep their full weight.
-  const uint8_t effective = renderer.weakTextAntiAliasing() && coverage == 2 ? 3 : coverage;
-  const auto pixel = GfxRenderer::mapTwoBitGlyphCoverage(renderMode, effective, renderer.grayPlanesAreAbsolute());
+  const auto pixel = GfxRenderer::mapTwoBitGlyphCoverage(renderMode, coverage, renderer.grayPlanesAreAbsolute());
   if (!pixel.draw) return;
   renderer.drawPixel(x, y, renderMode == GfxRenderer::BW ? pixelState : pixel.state);
 }
